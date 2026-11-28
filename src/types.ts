@@ -28,7 +28,8 @@ export const DIAGRAM_TYPES = [
   'flowchart', 'sequence', 'class', 'state', 'er', 'gantt', 'pie', 'journey',
   'mindmap', 'timeline', 'gitGraph', 'quadrant', 'requirement', 'sankey',
   'xychart', 'block', 'packet', 'architecture', 'radar', 'treemap', 'kanban',
-  'c4', 'eventstorming', 'unknown',
+  'c4', 'eventmodeling', 'eventstorming', 'venn', 'ishikawa', 'wardley',
+  'cynefin', 'treeView', 'usecase', 'swimlane', 'agentflow', 'railroad', 'unknown',
 ] as const;
 
 export type DiagramType = (typeof DIAGRAM_TYPES)[number];
@@ -61,7 +62,16 @@ export function detectType(source: string): DiagramType {
     [/^treemap/, 'treemap'],
     [/^kanban/, 'kanban'],
     [/^c4/, 'c4'],
-    
+    [/^eventmodeling/, 'eventmodeling'],
+    [/^venn/, 'venn'],
+    [/^ishikawa/, 'ishikawa'],
+    [/^wardley/, 'wardley'],
+    [/^cynefin/, 'cynefin'],
+    [/^treeview/, 'treeView'],
+    [/^usecase/, 'usecase'],
+    [/^swimlane/, 'swimlane'],
+    [/^agentflow/, 'agentflow'],
+    [/^railroad/, 'railroad'],
   ];
   for (const [re, t] of map) if (re.test(first)) return t;
   return 'unknown';
@@ -90,13 +100,26 @@ export const TYPE_LABELS: Record<string, string> = {
   treemap: '矩形树图',
   kanban: '看板',
   c4: 'C4 图',
+  eventmodeling: '事件建模',
   eventstorming: '事件风暴',
-
+  venn: '韦恩图',
+  ishikawa: '鱼骨图',
+  wardley: '沃德利图',
+  cynefin: 'Cynefin 图',
+  treeView: '树状目录',
+  usecase: '用例图',
+  swimlane: '泳道图',
+  agentflow: '智能体流程',
+  railroad: '铁路图',
   unknown: '未知',
 };
 
 export function badgeClass(t: string): string {
-  const known = ['flowchart', 'sequence', 'class', 'state', 'mindmap', 'gantt', 'timeline', 'pie', 'quadrant', 'radar', 'treemap', 'er', 'eventstorming'];
+  const known = [
+    'flowchart', 'sequence', 'class', 'state', 'mindmap', 'gantt', 'timeline', 'pie',
+    'quadrant', 'radar', 'treemap', 'er', 'eventstorming', 'eventmodeling', 'venn',
+    'ishikawa', 'wardley', 'cynefin', 'treeView', 'usecase', 'swimlane', 'agentflow', 'railroad',
+  ];
   if (known.includes(t)) return `badge-${t}`;
   if (t === 'gitGraph') return 'badge-git';
   return 'badge-other';

@@ -3,11 +3,23 @@ import type { DiagramType } from './types';
 export interface Template {
   type: DiagramType;
   name: string;
+  en: string;
   desc: string;
   icon: string;
   color: string;
   source: string;
 }
+
+/** mermaid 官方 Event Modeling（v11.15+）：tf/rf 时间帧 + ui/cmd/evt/pcr/rmo 实体 + 命名空间泳道 */
+export const EVENT_MODELING_SOURCE = `eventmodeling
+tf 01 ui CartUI
+tf 02 cmd AddItem { sku: string, qty: number }
+tf 03 evt ItemAdded
+rf 04 evt External.InventoryChanged
+tf 05 pcr InventoryProcessor
+tf 06 cmd ChangeInventory
+tf 07 evt Cart.InventoryChanged
+tf 08 rmo CartView ->> 03 ->> 07`;
 
 /** 事件风暴 sticky 板（mermaid 无原生图型，以标记注释 + flowchart 承载，配色遵循 EventStorming 惯例） */
 export const EVENT_STORMING_SOURCE = `%% graphnote:eventstorming
@@ -61,11 +73,15 @@ flowchart TB
 
 export const TEMPLATES: Template[] = [
   {
-    type: 'eventstorming', name: '事件风暴', desc: 'DDD sticky 板：事件/命令/策略/聚合/热点', icon: '🌪', color: 'var(--orange)',
+    type: 'eventmodeling', name: '事件建模', en: 'Event Modeling', desc: 'mermaid 官方 tf/rf 时间帧语法', icon: '🧩', color: 'var(--blue)',
+    source: EVENT_MODELING_SOURCE,
+  },
+  {
+    type: 'eventstorming', name: '事件风暴', en: 'Event Storming', desc: 'DDD sticky 板：事件/命令/策略/聚合/热点', icon: '🌪', color: 'var(--orange)',
     source: EVENT_STORMING_SOURCE,
   },
   {
-    type: 'flowchart', name: '流程图', desc: '节点 + 分支 + 子图', icon: '⧉', color: 'var(--main)',
+    type: 'flowchart', name: '流程图', en: 'Flowchart', desc: '节点 + 分支 + 子图', icon: '⧉', color: 'var(--main)',
     source: `flowchart TD
   A[开始] --> B{条件判断}
   B -->|是| C[执行处理]
@@ -74,7 +90,7 @@ export const TEMPLATES: Template[] = [
   D --> E`,
   },
   {
-    type: 'sequence', name: '时序图', desc: '参与者消息往来', icon: '⇄', color: 'var(--blue)',
+    type: 'sequence', name: '时序图', en: 'Sequence', desc: '参与者消息往来', icon: '⇄', color: 'var(--blue)',
     source: `sequenceDiagram
   participant U as 用户
   participant F as 前端
@@ -85,7 +101,7 @@ export const TEMPLATES: Template[] = [
   F-->>U: 显示成功`,
   },
   {
-    type: 'class', name: '类图', desc: '类结构与关系', icon: '◫', color: 'var(--purple)',
+    type: 'class', name: '类图', en: 'Class', desc: '类结构与关系', icon: '◫', color: 'var(--purple)',
     source: `classDiagram
   class Animal {
     +String name
@@ -102,7 +118,7 @@ export const TEMPLATES: Template[] = [
   Animal <|-- Cat`,
   },
   {
-    type: 'state', name: '状态图', desc: '状态机迁移', icon: '◉', color: 'var(--purple)',
+    type: 'state', name: '状态图', en: 'State', desc: '状态机迁移', icon: '◉', color: 'var(--purple)',
     source: `stateDiagram-v2
   [*] --> 待处理
   待处理 --> 进行中: 开始
@@ -112,7 +128,7 @@ export const TEMPLATES: Template[] = [
   已取消 --> [*]`,
   },
   {
-    type: 'er', name: 'ER 图', desc: '实体关系', icon: '⚏', color: '#8ee3e0',
+    type: 'er', name: 'ER 图', en: 'ER Diagram', desc: '实体关系', icon: '⚏', color: '#8ee3e0',
     source: `erDiagram
   USER ||--o{ ORDER : "下单"
   ORDER ||--|{ LINE_ITEM : "包含"
@@ -127,7 +143,7 @@ export const TEMPLATES: Template[] = [
   }`,
   },
   {
-    type: 'gantt', name: '甘特图', desc: '项目排期', icon: '☰', color: 'var(--orange)',
+    type: 'gantt', name: '甘特图', en: 'Gantt', desc: '项目排期', icon: '☰', color: 'var(--orange)',
     source: `gantt
   title 项目排期
   dateFormat YYYY-MM-DD
@@ -139,7 +155,7 @@ export const TEMPLATES: Template[] = [
   联调测试 :b2, after b1, 5d`,
   },
   {
-    type: 'pie', name: '饼图', desc: '占比分布', icon: '◔', color: 'var(--pink)',
+    type: 'pie', name: '饼图', en: 'Pie', desc: '占比分布', icon: '◔', color: 'var(--pink)',
     source: `pie title 时间分配
   "编码" : 45
   "会议" : 20
@@ -147,7 +163,7 @@ export const TEMPLATES: Template[] = [
   "摸鱼" : 15`,
   },
   {
-    type: 'journey', name: '旅程图', desc: '用户体验旅程', icon: '➤', color: 'var(--green)',
+    type: 'journey', name: '旅程图', en: 'Journey', desc: '用户体验旅程', icon: '➤', color: 'var(--green)',
     source: `journey
   title 用户购物旅程
   section 浏览
@@ -161,7 +177,7 @@ export const TEMPLATES: Template[] = [
     签收: 5: 用户`,
   },
   {
-    type: 'mindmap', name: '思维导图', desc: '层级发散思考', icon: '✳', color: 'var(--green)',
+    type: 'mindmap', name: '思维导图', en: 'Mindmap', desc: '层级发散思考', icon: '✳', color: 'var(--green)',
     source: `mindmap
   root((图形笔记))
     渲染
@@ -175,7 +191,7 @@ export const TEMPLATES: Template[] = [
       AI 绘图`,
   },
   {
-    type: 'timeline', name: '时间线', desc: '里程碑事件', icon: '⟶', color: 'var(--orange)',
+    type: 'timeline', name: '时间线', en: 'Timeline', desc: '里程碑事件', icon: '⟶', color: 'var(--orange)',
     source: `timeline
   title 产品里程碑
   2026 Q1 : 立项 : 原型
@@ -184,7 +200,7 @@ export const TEMPLATES: Template[] = [
   2026 Q4 : 增长 : 生态建设`,
   },
   {
-    type: 'gitGraph', name: 'Git 图', desc: '分支提交历史', icon: '⎇', color: '#ffd6a5',
+    type: 'gitGraph', name: 'Git 图', en: 'GitGraph', desc: '分支提交历史', icon: '⎇', color: '#ffd6a5',
     source: `gitGraph
   commit id: "init"
   branch dev
@@ -195,7 +211,7 @@ export const TEMPLATES: Template[] = [
   commit id: "release"`,
   },
   {
-    type: 'quadrant', name: '象限图', desc: '四象限分析', icon: '⊞', color: 'var(--pink)',
+    type: 'quadrant', name: '象限图', en: 'Quadrant', desc: '四象限分析', icon: '⊞', color: 'var(--pink)',
     source: `quadrantChart
   title 任务优先级
   x-axis 低紧急 --> 高紧急
@@ -209,7 +225,7 @@ export const TEMPLATES: Template[] = [
   回复邮件: [0.7, 0.3]`,
   },
   {
-    type: 'requirement', name: '需求图', desc: '需求追踪', icon: '✓', color: 'var(--blue)',
+    type: 'requirement', name: '需求图', en: 'Requirement', desc: '需求追踪', icon: '✓', color: 'var(--blue)',
     source: `requirementDiagram
   requirement "渲染需求" {
     id: 1
@@ -223,7 +239,7 @@ export const TEMPLATES: Template[] = [
   "渲染引擎" - satisfies -> "渲染需求"`,
   },
   {
-    type: 'sankey', name: '桑基图', desc: '流量分配（ASCII 标签）', icon: '≋', color: 'var(--blue)',
+    type: 'sankey', name: '桑基图', en: 'Sankey', desc: '流量分配（ASCII 标签）', icon: '≋', color: 'var(--blue)',
     source: `sankey-beta
 
 Salary,Savings,3000
@@ -233,7 +249,7 @@ Savings,Invest,2000
 Savings,Emergency,1000`,
   },
   {
-    type: 'xychart', name: 'XY 图表', desc: '折线 / 柱状', icon: '📈', color: 'var(--green)',
+    type: 'xychart', name: 'XY 图表', en: 'XY Chart', desc: '折线 / 柱状', icon: '📈', color: 'var(--green)',
     source: `xychart-beta
   title "月度活跃"
   x-axis ["一月", "二月", "三月", "四月", "五月", "六月"]
@@ -242,7 +258,7 @@ Savings,Emergency,1000`,
   line [120, 180, 240, 300, 380, 460]`,
   },
   {
-    type: 'block', name: '框图', desc: '块状布局', icon: '▦', color: 'var(--main)',
+    type: 'block', name: '框图', en: 'Block', desc: '块状布局', icon: '▦', color: 'var(--main)',
     source: `block-beta
   columns 3
   a["输入"] b["处理"] c["输出"]
@@ -251,7 +267,7 @@ Savings,Emergency,1000`,
   b --> d`,
   },
   {
-    type: 'packet', name: '报文图', desc: '协议位字段', icon: '▤', color: '#8ee3e0',
+    type: 'packet', name: '报文图', en: 'Packet', desc: '协议位字段', icon: '▤', color: '#8ee3e0',
     source: `packet-beta
   0-15: "源端口"
   16-31: "目的端口"
@@ -262,7 +278,7 @@ Savings,Emergency,1000`,
   112-127: "窗口大小"`,
   },
   {
-    type: 'architecture', name: '架构图', desc: '云服务拓扑', icon: '⛁', color: 'var(--purple)',
+    type: 'architecture', name: '架构图', en: 'Architecture', desc: '云服务拓扑', icon: '⛁', color: 'var(--purple)',
     source: `architecture-beta
   group api(cloud)[API 层]
   service db(database)[数据库] in api
@@ -274,7 +290,7 @@ Savings,Emergency,1000`,
   server:R --> L:disk`,
   },
   {
-    type: 'radar', name: '雷达图', desc: '多维能力评估', icon: '✦', color: 'var(--pink)',
+    type: 'radar', name: '雷达图', en: 'Radar', desc: '多维能力评估', icon: '✦', color: 'var(--pink)',
     source: `radar-beta
   axis a["渲染"], b["布局"], c["接入"], d["导出"], e["性能"]
   curve current["当前版本"]{9, 8, 7, 8, 9}
@@ -283,7 +299,7 @@ Savings,Emergency,1000`,
   min 0`,
   },
   {
-    type: 'treemap', name: '矩形树图', desc: '层级占比', icon: '▣', color: 'var(--orange)',
+    type: 'treemap', name: '矩形树图', en: 'Treemap', desc: '层级占比', icon: '▣', color: 'var(--orange)',
     source: `treemap-beta
   "总预算"
     "研发": 45
@@ -292,7 +308,7 @@ Savings,Emergency,1000`,
     "行政": 10`,
   },
   {
-    type: 'kanban', name: '看板', desc: '任务列', icon: '▥', color: 'var(--main)',
+    type: 'kanban', name: '看板', en: 'Kanban', desc: '任务列', icon: '▥', color: 'var(--main)',
     source: `kanban
   todo[待办]
     task1[设计评审]
@@ -303,7 +319,7 @@ Savings,Emergency,1000`,
     task4[渲染管线]`,
   },
   {
-    type: 'c4', name: 'C4 图', desc: '系统上下文', icon: '⬚', color: 'var(--blue)',
+    type: 'c4', name: 'C4 图', en: 'C4', desc: '系统上下文', icon: '⬚', color: 'var(--blue)',
     source: `C4Context
   title 系统上下文图
   Person(user, "用户")
@@ -311,6 +327,115 @@ Savings,Emergency,1000`,
   System_Ext(ai, "AI 助手", "通过 MCP 接入")
   Rel(user, app, "绘制与调整")
   Rel(ai, app, "MCP 工具调用")`,
+  },
+  {
+    type: 'swimlane', name: '泳道图', en: 'Swimlane', desc: '按职责分道的流程', icon: '🏊', color: 'var(--main)',
+    source: `swimlane-beta LR
+  subgraph user[用户]
+    A[发起请求]
+    E[接收结果]
+  end
+  subgraph sys[系统]
+    B[处理请求]
+    C{校验通过?}
+    D[返回错误]
+  end
+  A --> B --> C
+  C -->|是| E
+  C -->|否| D --> E`,
+  },
+  {
+    type: 'usecase', name: '用例图', en: 'Use Case', desc: '角色与系统用例', icon: '👤', color: 'var(--blue)',
+    source: `usecase-beta
+direction LR
+actor U(用户)
+actor A(AI 助手)
+systemBoundary app["图形笔记"]
+  Draw(绘制图形)
+  Layout(调整布局)
+  Export(导出分享)
+end
+U --> Draw
+U --> Layout
+A --> Draw
+Draw ..> : include Export`,
+  },
+  {
+    type: 'venn', name: '韦恩图', en: 'Venn', desc: '集合交叠关系', icon: '◒', color: 'var(--pink)',
+    source: `venn-beta
+  set A["前端"]
+  set B["设计"]
+  set C["工程"]
+  union A,B
+  union B,C
+  style A fill:#ffdc58,stroke:#111
+  style B fill:#ff6bb5,stroke:#111
+  style C fill:#5ca8ff,stroke:#111`,
+  },
+  {
+    type: 'ishikawa', name: '鱼骨图', en: 'Ishikawa', desc: '因果分析（石川图）', icon: '🐟', color: 'var(--orange)',
+    source: `ishikawa-beta
+  渲染卡顿
+  人员
+    经验不足
+    培训缺失
+  方法
+    流程混乱
+  设备
+    性能不足`,
+  },
+  {
+    type: 'wardley', name: '沃德利图', en: 'Wardley Map', desc: '价值链演化地图', icon: '🗺', color: 'var(--green)',
+    source: `wardley-beta
+title GraphNote Value Chain
+anchor User [0.95, 0.6]
+component GraphNote [0.78, 0.6]
+component RenderEngine [0.6, 0.78]
+component LayoutEngine [0.5, 0.55]
+component Mermaid [0.2, 0.85]
+User -> GraphNote
+GraphNote -> RenderEngine
+GraphNote -> LayoutEngine
+RenderEngine -> Mermaid
+evolve LayoutEngine 0.7`,
+  },
+  {
+    type: 'cynefin', name: 'Cynefin 图', en: 'Cynefin', desc: '决策域框架', icon: '🧭', color: 'var(--purple)',
+    source: `cynefin-beta
+  clear
+    "已知流程"
+  complicated
+    "性能调优"
+  complex
+    "用户增长"
+  chaotic
+    "线上故障"`,
+  },
+  {
+    type: 'treeView', name: '树状目录', en: 'TreeView', desc: '文件目录结构', icon: '🗂', color: '#ffd6a5',
+    source: `treeView-beta
+  "graph.msqt.fun"
+    "src"
+      "main.ts"
+      "render.ts"
+    "e2e"
+      "test.mjs"
+    "package.json"`,
+  },
+  {
+    type: 'agentflow', name: '智能体流程', en: 'Agentflow', desc: 'AI Agent 工作流', icon: '🤖', color: 'var(--green)',
+    source: `agentflow
+  start([开始]) --> t1[理解需求]
+  t1 --> d1{是否清晰}
+  d1 -->|是| t2[生成图形]
+  d1 -->|否| t3[追问]
+  t3 --> t1
+  t2 --> fin([结束])`,
+  },
+  {
+    type: 'railroad', name: '铁路图', en: 'Railroad', desc: '语法铁路图', icon: '🛤', color: '#8ee3e0',
+    source: `railroad-beta
+diagram = sequence(terminal("flowchart"), choice(terminal("TD"), terminal("LR")), nonterminal("statements"));`,
   },
 ];
 
@@ -367,7 +492,7 @@ export const SEED_NOTES: Array<{ title: string; source: string }> = [
   root((图记<br/>GraphNote))
     渲染引擎
       Mermaid 12 全语法
-      23 种图表类型
+      33 种图表类型
       实时错误提示
     手动布局
       节点拖拽
@@ -415,5 +540,9 @@ export const SEED_NOTES: Array<{ title: string; source: string }> = [
   {
     title: '🌪️ 订单履约事件风暴',
     source: EVENT_STORMING_SOURCE,
+  },
+  {
+    title: '🛒 购物车事件建模',
+    source: EVENT_MODELING_SOURCE,
   },
 ];

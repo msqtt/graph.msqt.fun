@@ -5,8 +5,10 @@ let renderSeq = 0;
 
 /** 全图型 neobrutalism 默认风格：墨线描边 + 硬阴影 + 粗标签（随 SVG 内嵌，导出保留） */
 const NEO_THEME_CSS = `
+/*gn-neo*/
 .node rect.label-container, .node polygon.label-container, .node circle.label-container,
 .node rect.basic, .node polygon.basic, .node circle.basic,
+.node ellipse.basic, .node ellipse.label-container,
 path.outer-path, path.node-bkg,
 rect.actor, rect.note, rect.activation,
 rect.task, circle.face,
@@ -51,6 +53,32 @@ g.data-point circle { stroke: #111111; stroke-width: 2.5px; filter: drop-shadow(
 path.link { stroke-opacity: 0.45; }
 [class^="radarCurve"] { stroke-width: 3px; }
 circle.radarGraticule { stroke: #c9bd9f; }
+g.em-box rect { stroke: #111111; stroke-width: 2.5px; filter: drop-shadow(3px 3px 0 #111111); }
+path.em-relation { stroke-width: 2.5px; }
+g.em-swimlane rect { stroke-width: 2px; }
+g.em-box foreignObject div, g.em-box foreignObject span { color: #111111; }
+g.usecase-actor-shape circle { fill: #ffdc58; stroke: #111111; stroke-width: 2.5px; filter: drop-shadow(2px 2px 0 #111111); }
+path.usecase-actor-stick { stroke: #111111; stroke-width: 2.5px; }
+path.relationship, path.relationship-include, path.relationship-extend { stroke-width: 2.5px; }
+rect.boundary-body { fill: #fffdf5; stroke: #111111; stroke-width: 2.5px; }
+rect.boundary-tab { fill: #ffdc58; stroke: #111111; stroke-width: 2px; }
+rect.swimlane-body { fill: #fffdf5 !important; stroke: #111111 !important; stroke-width: 2.5px !important; }
+rect.swimlane-title { fill: #ffdc58 !important; stroke: #111111 !important; stroke-width: 2px !important; }
+g.venn-circle path { stroke: #111111; stroke-width: 3px; fill-opacity: 0.45 !important; }
+g.venn-circle text.label, g.venn-intersection text.label { fill: #111111 !important; }
+rect.cynefinItem { fill: #fffdf5; stroke: #111111; stroke-width: 2px; filter: drop-shadow(2px 2px 0 #111111); }
+path.cynefinBoundary { stroke: #111111; stroke-width: 2px; }
+path.cynefinCliff { stroke-width: 3px; }
+line.treeView-node-line { stroke: #111111; stroke-width: 2px; }
+.wardley-background { fill: #fffdf5; stroke: #111111; stroke-width: 2.5px; }
+.wardley-axes line, .wardley-axes path { stroke: #111111; stroke-width: 2px; }
+.wardley-grid line { stroke: #e4dcc6; }
+.wardley-node circle { fill: #ffdc58; stroke: #111111; stroke-width: 2.5px; filter: drop-shadow(2px 2px 0 #111111); }
+.wardley-node--anchor circle { fill: #ff6bb5; }
+.wardley-node-label { fill: #111111; font-size: 12px; }
+.wardley-axis-label, .wardley-stage-label { fill: #111111; }
+.wardley-link { stroke: #111111; stroke-width: 2px; }
+.wardley-trend line { stroke: #ff5d5d; stroke-width: 2.5px; }
 svg text { font-weight: 700; }
 `;
 
@@ -260,6 +288,28 @@ export function initMermaid() {
         legendFontSize: 12,
         legendBoxFillColor: '#fffdf5',
       },
+      emUiFill: '#fffdf5',
+      emUiStroke: '#111111',
+      emProcessorFill: '#b79cff',
+      emProcessorStroke: '#111111',
+      emReadModelFill: '#7ce577',
+      emReadModelStroke: '#111111',
+      emCommandFill: '#5ca8ff',
+      emCommandStroke: '#111111',
+      emEventFill: '#ff9f45',
+      emEventStroke: '#111111',
+      emSwimlaneBackgroundOdd: '#f5ead0',
+      emSwimlaneBackgroundStroke: '#c9bd9f',
+      emArrowhead: '#111111',
+      emRelationStroke: '#111111',
+      usecaseActorBkg: '#ffdc58',
+      usecaseActorBorder: '#111111',
+      usecaseBkg: '#5ca8ff',
+      usecaseBorder: '#111111',
+      usecaseBoundaryBkg: '#fffdf5',
+      usecaseBoundaryBorder: '#111111',
+      usecaseIncludeLine: '#111111',
+      usecaseExtendLine: '#111111',
     },
     flowchart: { curve: 'basis', htmlLabels: true, padding: 14 },
     sequence: { useMaxWidth: false, mirrorActors: true },
@@ -302,7 +352,11 @@ export async function renderSource(source: string): Promise<RenderResult> {
     const fixed = svg.includes('c4-shape')
       ? svg.replace(/color:#FFFFFF !important/g, 'color:#111111 !important').replace(/fill:#FFFFFF !important/g, 'fill:#111111 !important')
       : svg;
-    return { ok: true, svg: fixed, ms: Math.round(performance.now() - t0) };
+    // wardley 等图型自带样式表且忽略 themeCSS：在 SVG 末尾追加主题样式（同特异性后写覆盖）
+    const themed = fixed.includes('/*gn-neo*/')
+      ? fixed
+      : fixed.replace('</svg>', `<style>/*gn-neo*/${NEO_THEME_CSS}</style></svg>`);
+    return { ok: true, svg: themed, ms: Math.round(performance.now() - t0) };
   } catch (e) {
     // mermaid 失败时可能残留临时节点
     document.getElementById(id)?.remove();
@@ -316,11 +370,14 @@ export function sanitizeSVG(svgText: string): string {
   const parse = (text: string) => new DOMParser().parseFromString(text, 'image/svg+xml');
   let doc = parse(svgText);
   if (doc.querySelector('parsererror')) {
-    // mermaid 的 foreignObject 标签在换行时可能产出 <br> 等 HTML 空标签，破坏 XML 良构
-    const repaired = svgText.replace(
-      /<(br|hr|img|input|wbr|col|embed|source|track|area|base|link|meta|param)(\s[^>]*?)?(?<!\/)>/gi,
-      '<$1$2/>',
-    );
+    // mermaid 的 foreignObject 标签在换行时可能产出 <br> 等 HTML 空标签，破坏 XML 良构；
+    // eventmodeling 等图型还会产出 &nbsp; 这类 XML 未定义的 HTML 实体
+    const repaired = svgText
+      .replace(/&nbsp;/g, '&#160;')
+      .replace(
+        /<(br|hr|img|input|wbr|col|embed|source|track|area|base|link|meta|param)(\s[^>]*?)?(?<!\/)>/gi,
+        '<$1$2/>',
+      );
     doc = parse(repaired);
   }
   const root = doc.documentElement;

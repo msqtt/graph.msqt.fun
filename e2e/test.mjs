@@ -93,7 +93,7 @@ await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitSvg(page);
 ok('页面加载并渲染 SVG', await page.locator('#canvasStage svg').count() === 1);
 const seedCount = await page.locator('.note-card').count();
-ok('种子笔记 6 条', seedCount === 6, `实际 ${seedCount}`);
+ok('种子笔记 7 条', seedCount === 7, `实际 ${seedCount}`);
 ok('顶栏标题同步', (await page.inputValue('#titleInput')).includes('产品发布流程'));
 ok('状态栏显示流程图类型', (await page.textContent('#stType')).includes('流程图'));
 await page.screenshot({ path: SHOTS + '01-desktop-seed.png' });
@@ -149,12 +149,77 @@ await page.screenshot({ path: SHOTS + '09-eventstorming.png' });
 await page.click('#resetBtn');
 await sleep(150);
 
+/* ---------- 2.6 原生 eventmodeling 与新图型主题 ---------- */
+section('2.6 原生 eventmodeling 与新图型主题');
+const emTpl = templates.find((t) => t.type === 'eventmodeling');
+ok('内置原生 eventmodeling 模板', !!emTpl && /^eventmodeling\b/.test(emTpl.source));
+const emCreated = await tool(page, 'create_note', { title: 'E2E 事件建模', source: emTpl.source });
+ok('eventmodeling 笔记创建成功', !emCreated.isError && !!emCreated.data?.note?.id, emCreated.text);
+await waitSvg(page);
+ok('eventmodeling 类型徽章', (await page.textContent('#stType')).includes('事件建模'));
+const emInfo = await page.evaluate(() => {
+  const svg = document.querySelector('#canvasStage svg');
+  return {
+    boxes: svg.querySelectorAll('g.em-box').length,
+    drag: svg.querySelectorAll('g.em-box.gn-draggable').length,
+    rel: svg.querySelectorAll('path.em-relation').length,
+    neo: (svg.querySelector('style')?.textContent ?? '').includes('em-box'),
+  };
+});
+ok('eventmodeling 8 个时间框', emInfo.boxes === 8, JSON.stringify(emInfo));
+ok('em-box 全部可拖拽', emInfo.drag === 8, String(emInfo.drag));
+ok('em-relation 关系连线存在', emInfo.rel >= 2, String(emInfo.rel));
+ok('eventmodeling 主题注入', emInfo.neo);
+const emBox = await page.locator('#canvasStage svg g.em-box').first().boundingBox();
+const emBefore = await page.evaluate(() => ({
+  t: document.querySelector('#canvasStage svg g.em-box').getAttribute('transform'),
+  d: document.querySelector('#canvasStage svg path.em-relation')?.getAttribute('d'),
+}));
+await drag(page, { x: emBox.x + emBox.width / 2, y: emBox.y + emBox.height / 2 }, 90, 60);
+const emAfter = await page.evaluate(() => ({
+  t: document.querySelector('#canvasStage svg g.em-box').getAttribute('transform'),
+  d: document.querySelector('#canvasStage svg path.em-relation')?.getAttribute('d'),
+}));
+ok('em-box 拖拽调整布局', emBefore.t !== emAfter.t, JSON.stringify({ emBefore, emAfter }));
+ok('关系连线随拖拽重路由', emBefore.d !== emAfter.d);
+const emExport = await page.evaluate(() => window.__graphNote.canvas.exportSVG());
+ok('eventmodeling 导出保留主题', emExport.includes('em-box') && emExport.includes('drop-shadow'));
+await page.screenshot({ path: SHOTS + '10-eventmodeling.png' });
+const emDel = await tool(page, 'delete_note', { id: emCreated.data?.note?.id });
+ok('清理 eventmodeling 测试笔记', !emDel.isError);
+await sleep(300);
+const newThemes = await page.evaluate(async (tpls) => {
+  const { renderSource, sanitizeSVG } = await import('/src/render.ts');
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-9999px;top:0';
+  document.body.appendChild(host);
+  const out = {};
+  for (const ty of ['wardley', 'venn', 'swimlane', 'usecase']) {
+    const t = tpls.find((x) => x.type === ty);
+    const r = await renderSource(t.source);
+    host.innerHTML = sanitizeSVG(r.svg);
+    const svg = host.querySelector('svg');
+    const cs = (sel) => { const el = svg.querySelector(sel); return el ? getComputedStyle(el) : null; };
+    if (ty === 'wardley') out.wardley = { neo: r.svg.includes('/*gn-neo*/'), bg: cs('rect.wardley-background')?.fill, stroke: cs('g.wardley-node circle')?.strokeWidth };
+    if (ty === 'venn') out.venn = { label: cs('g.venn-circle text.label')?.fill };
+    if (ty === 'swimlane') out.swimlane = { body: cs('rect.swimlane-body')?.fill, title: cs('rect.swimlane-title')?.fill };
+    if (ty === 'usecase') out.usecase = { stroke: cs('ellipse.basic')?.strokeWidth, shadow: cs('ellipse.basic')?.filter ?? '' };
+  }
+  host.remove();
+  return out;
+}, templates);
+ok('wardley 兜底主题注入', newThemes.wardley?.neo === true && newThemes.wardley?.bg === 'rgb(255, 253, 245)', JSON.stringify(newThemes.wardley));
+ok('wardley 节点墨线描边', parseFloat(newThemes.wardley?.stroke ?? '0') >= 2, newThemes.wardley?.stroke);
+ok('venn 标签墨色可读', newThemes.venn?.label === 'rgb(17, 17, 17)', newThemes.venn?.label);
+ok('泳道底色与标题带主题', newThemes.swimlane?.body === 'rgb(255, 253, 245)' && newThemes.swimlane?.title === 'rgb(255, 220, 88)', JSON.stringify(newThemes.swimlane));
+ok('用例椭圆描边加硬阴影', parseFloat(newThemes.usecase?.stroke ?? '0') >= 2 && newThemes.usecase?.shadow.includes('drop-shadow'), JSON.stringify(newThemes.usecase));
+
 /* ---------- 3. 搜索 / 新建 / 编辑 ---------- */
 section('3. 搜索 / 新建 / 编辑');
 await page.fill('#searchInput', '时序');
 ok('搜索过滤生效', await page.locator('.note-card').count() === 1);
 await page.fill('#searchInput', '');
-ok('清空搜索恢复', await page.locator('.note-card').count() === 6);
+ok('清空搜索恢复', await page.locator('.note-card').count() === 7);
 
 await page.click('#newBtn');
 await page.waitForSelector('.template-grid');
@@ -163,7 +228,7 @@ await sleep(300);
 await page.screenshot({ path: SHOTS + '02-template-dialog.png' });
 await page.locator('.template-card', { hasText: '流程图' }).first().click();
 await waitSvg(page);
-ok('新建笔记成功', await page.locator('.note-card').count() === 7);
+ok('新建笔记成功', await page.locator('.note-card').count() === 8);
 ok('新笔记成为活动项', (await page.inputValue('#titleInput')).includes('流程图'));
 
 await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
@@ -559,6 +624,61 @@ await sleep(300);
 await page.screenshot({ path: SHOTS + '08-mcp-dialog.png' });
 await page.click('.dialog-close');
 ok('对话框关闭', await page.locator('.dialog-scrim').count() === 0);
+
+/* ---------- 15. 模板弹窗搜索（中英文） ---------- */
+section('15. 模板弹窗搜索（中英文）');
+await page.click('#templateBtn');
+await page.waitForSelector('#tplSearch');
+await sleep(200);
+ok('插入模板弹窗打开', await page.locator('.template-card').count() === templates.length, String(await page.locator('.template-card').count()));
+await page.fill('#tplSearch', '时序');
+await sleep(150);
+ok('中文搜索命中 1 项', await page.locator('.template-card:visible').count() === 1);
+await page.fill('#tplSearch', 'sequence');
+await sleep(150);
+ok('英文搜索命中 1 项', await page.locator('.template-card:visible').count() === 1);
+await page.fill('#tplSearch', 'Event Modeling');
+await sleep(150);
+ok('英文名搜索事件建模', await page.locator('.template-card:visible').count() === 1);
+await page.screenshot({ path: SHOTS + '11-template-picker.png' });
+await page.fill('#tplSearch', '时序');
+await sleep(150);
+await page.keyboard.press('Enter');
+await sleep(500);
+ok('回车插入模板到当前笔记', (await page.inputValue('#codeArea')).startsWith('sequenceDiagram'));
+ok('插入后弹窗关闭', await page.locator('#tplSearch').count() === 0);
+await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
+await sleep(700);
+
+/* ---------- 16. 各栏折叠与展开 ---------- */
+section('16. 各栏折叠与展开');
+for (const [toggle, reveal, cls] of [
+  ['topbarToggle', 'topbarReveal', 'topbar-collapsed'],
+  ['sidebarToggle', 'sidebarReveal', 'sidebar-collapsed'],
+  ['editorToggle', 'editorReveal', 'editor-collapsed'],
+  ['statusToggle', 'statusReveal', 'statusbar-collapsed'],
+]) {
+  await page.click('#' + toggle);
+  await sleep(350);
+  const st = await page.evaluate(([c, r]) => ({
+    cls: document.getElementById('app').classList.contains(c),
+    reveal: getComputedStyle(document.getElementById(r)).display !== 'none',
+  }), [cls, reveal]);
+  ok(`折叠 ${cls} 且出现展开标签`, st.cls && st.reveal, JSON.stringify(st));
+}
+await page.screenshot({ path: SHOTS + '12-bars-collapsed.png' });
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForSelector('#noteList .note-card', { state: 'attached' });
+const persistedCls = await page.evaluate(() => document.getElementById('app').className);
+ok('折叠状态持久化', ['topbar-collapsed', 'sidebar-collapsed', 'editor-collapsed', 'statusbar-collapsed'].every((c) => persistedCls.includes(c)), persistedCls);
+for (const r of ['topbarReveal', 'sidebarReveal', 'editorReveal', 'statusReveal']) {
+  await page.click('#' + r);
+  await sleep(300);
+}
+const restoredCls = await page.evaluate(() => document.getElementById('app').className);
+ok('展开标签恢复全部栏', !restoredCls.includes('collapsed'), restoredCls);
+ok('恢复后画布正常', await page.locator('#canvasStage svg').count() === 1);
+await page.screenshot({ path: SHOTS + '13-bars-restored.png' });
 
 /* ---------- 汇总 ---------- */
 section('汇总');

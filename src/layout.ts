@@ -117,7 +117,7 @@ export class LayoutEngine {
     const nodeEls = Array.from(svg.querySelectorAll<SVGGElement>('g.node, g.mindmap-node'));
     const clusterEls = Array.from(svg.querySelectorAll<SVGGElement>('g.cluster'));
 
-    const makeItem = (el: SVGGElement, kind: 'node' | 'cluster'): Item | null => {
+    const makeItem = (el: SVGGElement, kind: 'node' | 'cluster', keyOverride?: string): Item | null => {
       let bb: DOMRect;
       try { bb = el.getBBox(); } catch { return null; }
       if (bb.width === 0 && bb.height === 0) return null;
@@ -126,7 +126,7 @@ export class LayoutEngine {
       const cy = t.y + bb.y + bb.height / 2;
       const key = kind === 'cluster'
         ? `cluster:${(el.id || `${cx}:${cy}`).replace(/^gn-render-\d+-/, '')}`
-        : keyOf(el.id);
+        : (keyOverride ?? keyOf(el.id));
       if (!key) return null;
       return {
         key, el, kind,
@@ -137,6 +137,12 @@ export class LayoutEngine {
     };
 
     this.items = nodeEls.map((el) => makeItem(el, 'node')).filter((i): i is Item => !!i);
+    // eventmodeling 的 em-box 无 id，用序号 + 标签文本构造稳定键
+    const emEls = Array.from(svg.querySelectorAll<SVGGElement>('g.em-box'));
+    emEls.forEach((el, i) => {
+      const it = makeItem(el, 'node', `em:${i}:${(el.textContent ?? '').trim().slice(0, 48)}`);
+      if (it) this.items.push(it);
+    });
     const clusters = clusterEls.map((el) => makeItem(el, 'cluster')).filter((i): i is Item => !!i);
 
     // cluster 成员判定：节点基准中心落在 cluster 基准矩形内

@@ -19,6 +19,10 @@ const I = {
   reset: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M11.5 6.5a5 5 0 11-1.7-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11.8 1v2.8H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   copy: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="4" y="4" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M9 4V2.5A1.5 1.5 0 007.5 1h-5A1.5 1.5 0 001 2.5v5A1.5 1.5 0 002.5 9H4" stroke="currentColor" stroke-width="1.8"/></svg>',
   logo: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="8" cy="8" r="4.4" fill="#ff6bb5" stroke="#111" stroke-width="2.2"/><rect x="13" y="13" width="8.5" height="8" rx="2" fill="#5ca8ff" stroke="#111" stroke-width="2.2"/><path d="M11 11l3.5 3.5" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  chevUp: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 8.5L6.5 4.5l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chevDown: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 4.5l4 4 4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chevLeft: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M8.5 2.5L4.5 6.5l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  grid: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1.5" y="1.5" width="4.2" height="4.2" stroke="currentColor" stroke-width="1.8"/><rect x="7.3" y="1.5" width="4.2" height="4.2" stroke="currentColor" stroke-width="1.8"/><rect x="1.5" y="7.3" width="4.2" height="4.2" stroke="currentColor" stroke-width="1.8"/><rect x="7.3" y="7.3" width="4.2" height="4.2" stroke="currentColor" stroke-width="1.8"/></svg>',
 };
 
 /* ================= 外壳 ================= */
@@ -45,13 +49,17 @@ app.innerHTML = `
         </div>
       </div>
       <button class="btn btn-pink" id="mcpBtn">${I.bot}<span class="desktop-only">AI 接入</span></button>
+      <button class="btn btn-icon bar-toggle desktop-only" id="topbarToggle" title="收起顶栏">${I.chevUp}</button>
     </div>
   </header>
-  <div class="main">
+  <div class="main" id="mainRow">
     <div class="sidebar-scrim" id="sidebarScrim"></div>
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-head">
-        <button class="btn btn-green" id="newBtn2" style="justify-content:center">${I.plus} 新建图形笔记</button>
+        <div class="sidebar-head-row">
+          <button class="btn btn-green" id="newBtn2" style="flex:1;justify-content:center">${I.plus} 新建图形笔记</button>
+          <button class="btn btn-icon bar-toggle desktop-only" id="sidebarToggle" title="收起侧栏">${I.chevLeft}</button>
+        </div>
         <div class="search-wrap">${I.search}<input class="search-input" id="searchInput" placeholder="搜索标题或源码…" /></div>
       </div>
       <div class="note-list" id="noteList"></div>
@@ -61,11 +69,10 @@ app.innerHTML = `
       <section class="editor-pane">
         <div class="editor-head">
           <span class="editor-head-label">MERMAID</span>
-          <select class="select" id="templateSelect" title="插入模板">
-            <option value="">插入模板…</option>
-          </select>
+          <button class="btn btn-sm tpl-btn" id="templateBtn" title="插入模板（可搜索）">${I.grid} 插入模板</button>
           <span style="flex:1"></span>
           <button class="btn btn-sm btn-main" id="renderBtn" title="Ctrl+Enter">渲染</button>
+          <button class="btn btn-sm btn-icon bar-toggle desktop-only" id="editorToggle" title="收起代码区">${I.chevLeft}</button>
         </div>
         <div class="editor-body">
           <div class="code-wrap" id="codeWrap">
@@ -97,6 +104,7 @@ app.innerHTML = `
           </div>
         </div>
         <div class="canvas-hint" id="canvasHint">✋ 拖拽节点调整布局 · 滚轮缩放 · 空白处拖动平移</div>
+        <button class="reveal-tab reveal-editor" id="editorReveal" title="展开代码区">代码</button>
       </section>
       <div class="mobile-tabs" id="mobileTabs">
         <button data-view="code">代码</button>
@@ -111,7 +119,11 @@ app.innerHTML = `
     <span class="status-item status-hide-sm" id="stRender">—</span>
     <span class="status-spacer"></span>
     <span class="status-item status-mcp" id="stMcp" title="点击查看 AI 接入"><span class="dot" style="background:#ffb020"></span>MCP 待命</span>
+    <button class="status-toggle desktop-only" id="statusToggle" title="收起状态栏">${I.chevDown}</button>
   </footer>
+  <button class="reveal-tab reveal-top" id="topbarReveal" title="展开顶栏">${I.chevDown}<span>顶栏</span></button>
+  <button class="reveal-tab reveal-side" id="sidebarReveal" title="展开笔记列表">笔记列表</button>
+  <button class="reveal-tab reveal-status" id="statusReveal" title="展开状态栏">${I.chevUp}<span>状态</span></button>
   <div class="toast-zone" id="toastZone"></div>
 `;
 
@@ -399,24 +411,117 @@ titleInput.addEventListener('input', () => {
 });
 titleInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') titleInput.blur(); });
 
-const templateSelect = $<HTMLSelectElement>('templateSelect');
-for (const t of TEMPLATES) {
-  const opt = document.createElement('option');
-  opt.value = t.type;
-  opt.textContent = `${t.icon} ${t.name}`;
-  templateSelect.appendChild(opt);
+/* ================= 模板选择器（可搜索：中文 / English / 类型 / 描述） ================= */
+function buildTemplatePicker(body: HTMLElement, mode: 'insert' | 'create') {
+  body.innerHTML = `
+    <div class="tpl-picker">
+      <div class="tpl-search-wrap">${I.search}<input class="tpl-search" id="tplSearch" placeholder="搜索模板：中文 / English / 类型…" autocomplete="off" /></div>
+      <div class="tpl-meta"><span id="tplCount"></span><span class="tpl-keys">↑↓ 选择 · Enter 确认 · Esc 关闭</span></div>
+      <div class="template-grid" id="tplGrid"></div>
+      <div class="tpl-empty" id="tplEmpty" hidden>没有匹配的模板，换个关键词试试 🔍</div>
+    </div>`;
+  const input = body.querySelector('#tplSearch') as HTMLInputElement;
+  const grid = body.querySelector('#tplGrid') as HTMLElement;
+  const empty = body.querySelector('#tplEmpty') as HTMLElement;
+  const count = body.querySelector('#tplCount') as HTMLElement;
+
+  const entries: Array<{ key: string; card: HTMLButtonElement; apply: () => void }> = [];
+  const addCard = (key: string, card: HTMLButtonElement, apply: () => void) => {
+    card.addEventListener('click', apply);
+    card.addEventListener('pointerenter', () => {
+      const vis = entries.filter((e) => !e.card.hidden);
+      const i = vis.findIndex((e) => e.card === card);
+      if (i >= 0) { sel = i; updateSel(); }
+    });
+    grid.appendChild(card);
+    entries.push({ key: key.toLowerCase(), card, apply });
+  };
+
+  if (mode === 'create') {
+    const blank = document.createElement('button');
+    blank.className = 'template-card';
+    blank.innerHTML = `<span class="t-icon" style="background:var(--paper-deep)">✎</span><span class="t-name">空白笔记</span><span class="t-en">Blank</span><span class="t-desc">从零开始编写</span>`;
+    addCard('空白笔记 blank empty 从零开始', blank, () => {
+      store.create('未命名笔记', 'flowchart TD\n  A[开始] --> B[结束]');
+      activeDialog?.close();
+      toast('已创建空白笔记', 'success');
+    });
+  }
+  for (const t of TEMPLATES) {
+    const card = document.createElement('button');
+    card.className = 'template-card';
+    card.dataset.type = t.type;
+    const icon = document.createElement('span');
+    icon.className = 't-icon';
+    icon.style.background = t.color;
+    icon.textContent = t.icon;
+    const name = document.createElement('span');
+    name.className = 't-name';
+    name.textContent = t.name;
+    const en = document.createElement('span');
+    en.className = 't-en';
+    en.textContent = t.en;
+    const desc = document.createElement('span');
+    desc.className = 't-desc';
+    desc.textContent = t.desc;
+    card.append(icon, name, en, desc);
+    addCard(`${t.name} ${t.en} ${t.type} ${t.desc}`, card, () => {
+      if (mode === 'create') {
+        store.create(`${t.name}笔记`, t.source);
+        activeDialog?.close();
+        toast(`已创建「${t.name}」`, 'success');
+        return;
+      }
+      const n = store.active;
+      if (!n) {
+        store.create(`${t.name}笔记`, t.source);
+      } else {
+        store.update(n.id, { source: t.source });
+        codeArea.value = t.source;
+        refreshHighlight();
+        void renderActive(false);
+      }
+      activeDialog?.close();
+      toast(`已插入「${t.name}」模板`, 'success');
+    });
+  }
+
+  let sel = 0;
+  const visible = () => entries.filter((e) => !e.card.hidden);
+  function updateSel() {
+    for (const e of entries) e.card.classList.remove('sel');
+    const vis = visible();
+    if (vis[sel]) {
+      vis[sel].card.classList.add('sel');
+      vis[sel].card.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function applyFilter() {
+    const q = input.value.trim().toLowerCase();
+    let n = 0;
+    for (const e of entries) {
+      const show = !q || e.key.includes(q);
+      e.card.hidden = !show;
+      if (show) n++;
+    }
+    count.textContent = `${n} 个模板`;
+    empty.hidden = n > 0;
+    sel = 0;
+    updateSel();
+  }
+  input.addEventListener('input', applyFilter);
+  input.addEventListener('keydown', (e) => {
+    const vis = visible();
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(vis.length - 1, sel + 1); updateSel(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); updateSel(); }
+    else if (e.key === 'Enter') { e.preventDefault(); vis[sel]?.apply(); }
+  });
+  applyFilter();
+  setTimeout(() => input.focus(), 30);
 }
-templateSelect.addEventListener('change', () => {
-  const t = TEMPLATES.find((x) => x.type === templateSelect.value);
-  templateSelect.value = '';
-  if (!t) return;
-  const n = store.active;
-  if (!n) { store.create(`${t.name}笔记`, t.source); return; }
-  store.update(n.id, { source: t.source });
-  codeArea.value = t.source;
-  refreshHighlight();
-  void renderActive(false);
-  toast(`已插入「${t.name}」模板`, 'success');
+
+$('templateBtn').addEventListener('click', () => {
+  openDialog('插入模板', (body) => buildTemplatePicker(body, 'insert'));
 });
 
 $('renderBtn').addEventListener('click', () => {
@@ -426,37 +531,7 @@ $('renderBtn').addEventListener('click', () => {
 
 /* ================= 新建笔记对话框 ================= */
 function openTemplateDialog() {
-  openDialog('选择图表类型', (body) => {
-    const grid = document.createElement('div');
-    grid.className = 'template-grid';
-    const blank = document.createElement('button');
-    blank.className = 'template-card';
-    blank.innerHTML = `<span class="t-icon" style="background:var(--paper-deep)">✎</span><span class="t-name">空白笔记</span><span class="t-desc">从零开始编写</span>`;
-    blank.onclick = () => { store.create('未命名笔记', 'flowchart TD\n  A[开始] --> B[结束]'); activeDialog?.close(); toast('已创建空白笔记', 'success'); };
-    grid.appendChild(blank);
-    for (const t of TEMPLATES) {
-      const card = document.createElement('button');
-      card.className = 'template-card';
-      const icon = document.createElement('span');
-      icon.className = 't-icon';
-      icon.style.background = t.color;
-      icon.textContent = t.icon;
-      const name = document.createElement('span');
-      name.className = 't-name';
-      name.textContent = t.name;
-      const desc = document.createElement('span');
-      desc.className = 't-desc';
-      desc.textContent = t.desc;
-      card.append(icon, name, desc);
-      card.onclick = () => {
-        store.create(`${t.name}笔记`, t.source);
-        activeDialog?.close();
-        toast(`已创建「${t.name}」`, 'success');
-      };
-      grid.appendChild(card);
-    }
-    body.appendChild(grid);
-  });
+  openDialog('选择图表类型', (body) => buildTemplatePicker(body, 'create'));
 }
 $('newBtn').addEventListener('click', openTemplateDialog);
 $('newBtn2').addEventListener('click', () => { closeSidebar(); openTemplateDialog(); });
@@ -549,6 +624,34 @@ splitter.addEventListener('pointerdown', (e) => {
   splitter.addEventListener('pointermove', move);
   splitter.addEventListener('pointerup', up);
 });
+
+/* ================= 栏折叠（顶栏 / 侧栏 / 代码区 / 状态栏） ================= */
+type BarKey = 'topbar' | 'sidebar' | 'editor' | 'statusbar';
+const BARS_STORAGE_KEY = 'graphnote.bars';
+const barState: Record<BarKey, boolean> = { topbar: false, sidebar: false, editor: false, statusbar: false };
+try {
+  const saved = JSON.parse(localStorage.getItem(BARS_STORAGE_KEY) ?? '{}');
+  for (const k of Object.keys(barState) as BarKey[]) if (typeof saved[k] === 'boolean') barState[k] = saved[k];
+} catch { /* ignore */ }
+
+function applyBars(refit: boolean) {
+  for (const k of Object.keys(barState) as BarKey[]) app.classList.toggle(`${k}-collapsed`, barState[k]);
+  localStorage.setItem(BARS_STORAGE_KEY, JSON.stringify(barState));
+  if (refit) setTimeout(() => canvas.fit(), 260);
+}
+function toggleBar(k: BarKey) {
+  barState[k] = !barState[k];
+  applyBars(true);
+}
+$('topbarToggle').addEventListener('click', () => toggleBar('topbar'));
+$('topbarReveal').addEventListener('click', () => toggleBar('topbar'));
+$('sidebarToggle').addEventListener('click', () => toggleBar('sidebar'));
+$('sidebarReveal').addEventListener('click', () => toggleBar('sidebar'));
+$('editorToggle').addEventListener('click', () => toggleBar('editor'));
+$('editorReveal').addEventListener('click', () => toggleBar('editor'));
+$('statusToggle').addEventListener('click', () => toggleBar('statusbar'));
+$('statusReveal').addEventListener('click', () => toggleBar('statusbar'));
+applyBars(false);
 
 /* ================= 移动端 ================= */
 function closeSidebar() {
