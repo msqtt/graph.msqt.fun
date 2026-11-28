@@ -1,0 +1,489 @@
+/**
+ * GraphNote E2E 测试（Playwright + Chrome headless）
+ * 覆盖：渲染 / 全语法模板 / 编辑 / 手动布局拖拽 / 持久化 / 撤销重置 /
+ *       MCP headless / postMessage / WebSocket 桥接 / 导出 / 删除撤销 / 移动端
+ * 运行：node e2e/test.mjs   （需先 pnpm dev）
+ */
+import { chromium } from '/home/bob/Projects/duckdaw-e2e/node_modules/playwright/index.mjs';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { WebSocket } from '../node_modules/ws/wrapper.mjs';
+
+const BASE = 'http://localhost:5190';
+const SHOTS = new URL('./shots/', import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+const failures = [];
+function ok(name, cond, extra = '') {
+  if (cond) { passed++; console.log(`  ✅ ${name}`); }
+  else { failed++; failures.push(name + (extra ? ` — ${extra}` : '')); console.log(`  ❌ ${name} ${extra}`); }
+}
+function section(name) { console.log(`\n■ ${name}`); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const consoleErrors = [];
+const pageErrors = [];
+
+async function mcp(page, method, params, id = Math.floor(Math.random() * 1e6)) {
+  return page.evaluate(
+    async ([m, p, i]) => window.graphNoteMCP.handle({ jsonrpc: '2.0', id: i, method: m, params: p }),
+    [method, params, id],
+  );
+}
+async function tool(page, name, args) {
+  const resp = await mcp(page, 'tools/call', { name, arguments: args });
+  const text = resp?.result?.content?.[0]?.text ?? '';
+  let data = null;
+  try { data = JSON.parse(text); } catch { /* 错误文本 */ }
+  return { isError: resp?.result?.isError ?? true, data, text };
+}
+
+async function nodeTransform(page, idPart) {
+  return page.evaluate((part) => {
+    const g = document.querySelector(`#canvasStage g.node[id*="${part}"]`);
+    return g?.getAttribute('transform') ?? null;
+  }, idPart);
+}
+function parseTranslate(t) {
+  const m = /translate\(([-\d.]+)[, ]([-\d.]+)\)/.exec(t ?? '');
+  return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : null;
+}
+async function nodeCenter(page, idPart) {
+  return page.evaluate((part) => {
+    const g = document.querySelector(`#canvasStage g.node[id*="${part}"]`);
+    if (!g) return null;
+    const r = g.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  }, idPart);
+}
+async function drag(page, from, dx, dy) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(from.x + (dx * i) / 8, from.y + (dy * i) / 8);
+    await sleep(16);
+  }
+  await page.mouse.up();
+  await sleep(120);
+}
+async function waitSvg(page) {
+  await page.waitForSelector('#canvasStage svg', { timeout: 15000 });
+  await sleep(200);
+}
+
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: '/usr/bin/google-chrome',
+});
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await ctx.newPage();
+page.on('console', (m) => {
+  if (m.type() === 'error') {
+    const t = m.text();
+    if (!/fonts\.g|favicon/i.test(t)) consoleErrors.push(t);
+  }
+});
+page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+/* ---------- 1. 启动与种子数据 ---------- */
+section('1. 启动与种子数据');
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await waitSvg(page);
+ok('页面加载并渲染 SVG', await page.locator('#canvasStage svg').count() === 1);
+const seedCount = await page.locator('.note-card').count();
+ok('种子笔记 5 条', seedCount === 5, `实际 ${seedCount}`);
+ok('顶栏标题同步', (await page.inputValue('#titleInput')).includes('产品发布流程'));
+ok('状态栏显示流程图类型', (await page.textContent('#stType')).includes('流程图'));
+await page.screenshot({ path: SHOTS + '01-desktop-seed.png' });
+
+/* ---------- 2. 全部模板语法渲染（mermaid 12） ---------- */
+section('2. 全部图表语法渲染');
+await mcp(page, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
+const templates = await page.evaluate(() => window.__graphNote.templates.map((t) => ({ type: t.type, name: t.name, source: t.source })));
+const badTemplates = [];
+for (const t of templates) {
+  const r = await tool(page, 'render_diagram', { source: t.source });
+  if (r.isError || !r.data?.ok) badTemplates.push(`${t.type}: ${r.data?.error ?? r.text}`);
+}
+ok(`全部 ${templates.length} 种模板语法可渲染`, badTemplates.length === 0, badTemplates.join(' | '));
+const sanBad = await page.evaluate(async (tpls) => {
+  const { renderSource, sanitizeSVG } = await import('/src/render.ts');
+  const bad = [];
+  for (const t of tpls) {
+    const r = await renderSource(t.source);
+    if (!r.ok) { bad.push(t.type + ':render'); continue; }
+    const s = sanitizeSVG(r.svg);
+    if (!s || s.includes('parsererror')) bad.push(t.type + ':sanitize');
+  }
+  return bad;
+}, templates);
+ok('全部模板消毒后 SVG 良构', sanBad.length === 0, sanBad.join(' | '));
+
+/* ---------- 3. 搜索 / 新建 / 编辑 ---------- */
+section('3. 搜索 / 新建 / 编辑');
+await page.fill('#searchInput', '时序');
+ok('搜索过滤生效', await page.locator('.note-card').count() === 1);
+await page.fill('#searchInput', '');
+ok('清空搜索恢复', await page.locator('.note-card').count() === 5);
+
+await page.click('#newBtn');
+await page.waitForSelector('.template-grid');
+ok('模板对话框打开', await page.locator('.template-card').count() >= 20);
+await sleep(300);
+await page.screenshot({ path: SHOTS + '02-template-dialog.png' });
+await page.locator('.template-card', { hasText: '流程图' }).first().click();
+await waitSvg(page);
+ok('新建笔记成功', await page.locator('.note-card').count() === 6);
+ok('新笔记成为活动项', (await page.inputValue('#titleInput')).includes('流程图'));
+
+await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
+await sleep(700);
+ok('编辑实时重渲染', await page.evaluate(() => !!document.querySelector('#canvasStage g.node[id*="X"]')));
+await page.fill('#codeArea', 'flowchart TD\n  this is [[[ invalid');
+await sleep(700);
+ok('语法错误提示出现', await page.locator('#errorBox.show').count() === 1);
+await page.screenshot({ path: SHOTS + '03-syntax-error.png' });
+await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
+await sleep(700);
+ok('修复后错误消失', await page.locator('#errorBox.show').count() === 0);
+
+/* ---------- 4. 手动布局：节点拖拽 + 连线重路由 ---------- */
+section('4. 手动布局拖拽');
+const before = parseTranslate(await nodeTransform(page, 'Y'));
+const edgeBefore = await page.evaluate(() => document.querySelector('#canvasStage g.edgePaths path')?.getAttribute('d'));
+const c = await nodeCenter(page, 'Y');
+ok('找到节点 Y', !!c && !!before);
+await drag(page, c, 90, 60);
+const after = parseTranslate(await nodeTransform(page, 'Y'));
+const edgeAfter = await page.evaluate(() => document.querySelector('#canvasStage g.edgePaths path')?.getAttribute('d'));
+ok('节点位置随拖拽改变', !!after && (Math.abs(after.x - before.x) > 20 || Math.abs(after.y - before.y) > 20), JSON.stringify({ before, after }));
+ok('连线自动重路由', edgeBefore !== edgeAfter);
+const storedLayout = await page.evaluate(() => window.__graphNote.store.active.layout);
+ok('布局偏移已写入存储', Object.values(storedLayout).some((o) => o.dx !== 0 || o.dy !== 0), JSON.stringify(storedLayout));
+await page.screenshot({ path: SHOTS + '04-after-drag.png' });
+
+await page.reload({ waitUntil: 'networkidle' });
+await waitSvg(page);
+const reloaded = parseTranslate(await nodeTransform(page, 'Y'));
+ok('刷新后布局持久化', !!reloaded && Math.abs(reloaded.x - after.x) < 1 && Math.abs(reloaded.y - after.y) < 1, JSON.stringify({ after, reloaded }));
+
+const c2 = await nodeCenter(page, 'Y');
+await drag(page, c2, -70, 40);
+const moved2 = parseTranslate(await nodeTransform(page, 'Y'));
+await page.click('#undoBtn');
+await sleep(150);
+const undone = parseTranslate(await nodeTransform(page, 'Y'));
+ok('撤销恢复上一步位置', !!undone && !!reloaded && Math.abs(undone.x - reloaded.x) < 1 && Math.abs(undone.y - reloaded.y) < 1, JSON.stringify({ moved2, undone, reloaded }));
+const c3 = await nodeCenter(page, 'Y');
+await drag(page, c3, 40, -30);
+await page.click('#resetBtn');
+await sleep(150);
+const resetLayout = await page.evaluate(() => window.__graphNote.store.active.layout);
+ok('重置布局清空偏移', Object.keys(resetLayout).length === 0);
+
+/* ---------- 5. 子图整体拖拽 ---------- */
+section('5. 子图（cluster）拖拽');
+await page.locator('.note-card', { hasText: '产品发布流程' }).click();
+await waitSvg(page);
+const clusterInfo = await page.evaluate(() => {
+  const member = document.querySelector('#canvasStage g.node[id*="Build"]');
+  if (!member) return null;
+  const mb = member.getBoundingClientRect();
+  const mc = { x: mb.x + mb.width / 2, y: mb.y + mb.height / 2 };
+  const clusters = Array.from(document.querySelectorAll('#canvasStage g.cluster'));
+  const cl = clusters.find((c) => {
+    const r = c.querySelector('rect')?.getBoundingClientRect();
+    return r && mc.x >= r.x && mc.x <= r.right && mc.y >= r.y && mc.y <= r.bottom;
+  });
+  if (!cl) return null;
+  const r = cl.querySelector('rect').getBoundingClientRect();
+  const tb = document.querySelector('.canvas-toolbar')?.getBoundingClientRect();
+  let x = r.x + 10, y = r.y + 10;
+  if (tb && x >= tb.x && x <= tb.right && y >= tb.y && y <= tb.bottom) { x = r.x + 10; y = r.bottom - 10; }
+  return { x, y, memberBefore: member.getAttribute('transform') };
+});
+ok('找到子图', !!clusterInfo);
+if (clusterInfo) {
+  await drag(page, { x: clusterInfo.x, y: clusterInfo.y }, 60, 45);
+  const memberAfter = await page.evaluate(() => document.querySelector('#canvasStage g.node[id*="Build"]')?.getAttribute('transform'));
+  ok('子图拖拽带动成员节点', memberAfter !== clusterInfo.memberBefore, JSON.stringify({ memberBefore: clusterInfo.memberBefore, memberAfter }));
+  await page.click('#resetBtn');
+}
+
+/* ---------- 6. 时序图参与者拖拽 ---------- */
+section('6. 时序图参与者拖拽');
+await page.locator('.note-card', { hasText: '登录时序图' }).click();
+await waitSvg(page);
+const actorInfo = await page.evaluate(() => {
+  const rects = Array.from(document.querySelectorAll('#canvasStage rect.actor'));
+  const top = rects.map((r) => ({ r, y: parseFloat(r.getAttribute('y')) })).sort((a, b) => a.y - b.y)[0];
+  if (!top) return null;
+  const b = top.r.getBoundingClientRect();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2, before: top.r.getAttribute('x') };
+});
+ok('找到时序图参与者', !!actorInfo);
+if (actorInfo) {
+  await drag(page, { x: actorInfo.x, y: actorInfo.y }, 70, 0);
+  const actorAfter = await page.evaluate(() => {
+    const rects = Array.from(document.querySelectorAll('#canvasStage rect.actor'));
+    const top = rects.map((r) => ({ r, y: parseFloat(r.getAttribute('y')) })).sort((a, b) => a.y - b.y)[0];
+    return top?.r.getAttribute('x');
+  });
+  ok('参与者横向拖拽生效', actorAfter !== actorInfo.before, JSON.stringify({ before: actorInfo.before, after: actorAfter }));
+  await page.click('#resetBtn');
+}
+
+/* ---------- 7. MCP headless 工具 ---------- */
+section('7. MCP headless 工具调用');
+const initResp = await mcp(page, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
+ok('initialize 返回协议版本', initResp?.result?.protocolVersion === '2025-06-18');
+ok('serverInfo 正确', initResp?.result?.serverInfo?.name === 'graphnote-mcp');
+const toolsResp = await mcp(page, 'tools/list', {});
+const toolNames = toolsResp?.result?.tools?.map((t) => t.name) ?? [];
+ok('tools/list 返回 10 个工具', toolNames.length === 10, toolNames.join(','));
+const pingResp = await mcp(page, 'ping', {});
+ok('ping 正常', !!pingResp?.result);
+
+const created = await tool(page, 'create_note', { title: 'MCP 测试图', source: 'flowchart TD\n  Alpha[甲] --> Beta[乙]\n  Beta --> Gamma[丙]' });
+ok('create_note 成功', !created.isError && !!created.data?.note?.id, created.text);
+const mcpNoteId = created.data?.note?.id;
+await waitSvg(page);
+ok('MCP 创建的笔记出现在侧栏', await page.locator('.note-card', { hasText: 'MCP 测试图' }).count() === 1);
+ok('MCP 创建后自动渲染', await page.evaluate(() => !!document.querySelector('#canvasStage g.node[id*="Alpha"]')));
+
+const badCreate = await tool(page, 'create_note', { title: 'bad', source: 'not a diagram %%' });
+ok('非法语法 create_note 报错', badCreate.isError);
+
+const got = await tool(page, 'get_note', { id: mcpNoteId });
+ok('get_note 返回源码', got.data?.source?.includes('Alpha'));
+
+const betaBefore = parseTranslate(await nodeTransform(page, 'Beta'));
+const setL = await tool(page, 'set_layout', { id: mcpNoteId, offsets: { Beta: { dx: 130, dy: 55 } } });
+await sleep(200);
+const betaAfter = parseTranslate(await nodeTransform(page, 'Beta'));
+ok('set_layout 成功', !setL.isError);
+ok('set_layout 实时移动画布节点', !!betaAfter && !!betaBefore && Math.abs(betaAfter.x - betaBefore.x - 130) < 2 && Math.abs(betaAfter.y - betaBefore.y - 55) < 2, JSON.stringify({ betaBefore, betaAfter }));
+
+const exp = await tool(page, 'export_svg', { id: mcpNoteId });
+ok('export_svg 返回含布局的 SVG', !exp.isError && exp.data?.svg?.includes('<svg') && exp.data?.svg?.includes('Beta'));
+
+const upd = await tool(page, 'update_note', { id: mcpNoteId, title: 'MCP 改标题', source: 'flowchart LR\n  Alpha[甲] --> Beta[乙]\n  Beta --> Gamma[丙]\n  Gamma --> Delta[丁]' });
+await sleep(600);
+ok('update_note 更新源码并重渲染', !upd.isError && await page.evaluate(() => !!document.querySelector('#canvasStage g.node[id*="Delta"]')));
+ok('update_note 标题同步 UI', (await page.inputValue('#titleInput')) === 'MCP 改标题');
+
+const resetL = await tool(page, 'reset_layout', { id: mcpNoteId });
+ok('reset_layout 清空偏移', !resetL.isError && Object.keys(resetL.data?.layout ?? { x: 1 }).length === 0);
+
+const state = await tool(page, 'get_app_state', {});
+ok('get_app_state 正常', state.data?.noteCount >= 6);
+
+const list = await tool(page, 'list_notes', {});
+ok('list_notes 包含全部笔记', list.data?.notes?.length >= 6);
+
+const del = await tool(page, 'delete_note', { id: mcpNoteId });
+ok('delete_note 成功', !del.isError);
+ok('删除后侧栏移除', await page.locator('.note-card', { hasText: 'MCP 改标题' }).count() === 0);
+
+const unknownTool = await mcp(page, 'tools/call', { name: 'no_such_tool', arguments: {} });
+ok('未知工具返回错误', !!unknownTool?.error || unknownTool?.result?.isError);
+const unknownMethod = await mcp(page, 'no/such', {});
+ok('未知方法 -32601', unknownMethod?.error?.code === -32601);
+
+/* ---------- 8. postMessage 传输 ---------- */
+section('8. postMessage 传输');
+const pmTools = await page.evaluate(async () => {
+  const resp = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), 5000);
+    const h = (e) => {
+      if (e.data?.__graphNoteMCP && e.data.response?.id === 4242) {
+        clearTimeout(timer);
+        window.removeEventListener('message', h);
+        resolve(e.data.response);
+      }
+    };
+    window.addEventListener('message', h);
+    window.postMessage({ __graphNoteMCP: true, message: { jsonrpc: '2.0', id: 4242, method: 'tools/list' } }, '*');
+  });
+  return resp.result.tools.length;
+});
+ok('postMessage 往返 tools/list', pmTools === 10, `got ${pmTools}`);
+
+const pmCreate = await page.evaluate(async () => {
+  const resp = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), 8000);
+    const h = (e) => {
+      if (e.data?.__graphNoteMCP && e.data.response?.id === 4243) {
+        clearTimeout(timer);
+        window.removeEventListener('message', h);
+        resolve(e.data.response);
+      }
+    };
+    window.addEventListener('message', h);
+    window.postMessage({
+      __graphNoteMCP: true,
+      message: { jsonrpc: '2.0', id: 4243, method: 'tools/call', params: { name: 'create_note', arguments: { title: 'PM 笔记', source: 'pie title T\n"a":1\n"b":2' } } },
+    }, '*');
+  });
+  return JSON.parse(resp.result.content[0].text);
+});
+ok('postMessage 创建笔记', !!pmCreate.note?.id);
+await page.evaluate((id) => window.__graphNote.store.delete(id), pmCreate.note.id);
+
+/* ---------- 9. WebSocket 桥接（stdio ↔ WS ↔ 浏览器） ---------- */
+section('9. WebSocket 桥接全链路');
+const bridge = spawn(process.execPath, ['bridge/mcp-bridge.mjs', '--port', '8791'], { cwd: new URL('..', import.meta.url).pathname });
+let bridgeErr = '';
+bridge.stderr.on('data', (d) => { bridgeErr += d.toString(); });
+await sleep(700);
+ok('桥接器启动监听', bridgeErr.includes('8791'), bridgeErr);
+
+await page.evaluate(() => window.__graphNote.ws.connect('ws://127.0.0.1:8791'));
+await sleep(800);
+const wsStatus = await page.evaluate(() => window.__graphNote.ws.status);
+ok('浏览器连接桥接成功', wsStatus === 'on', wsStatus);
+ok('状态栏显示已接入', (await page.textContent('#stMcp')).includes('已接入'));
+await page.screenshot({ path: SHOTS + '05-mcp-connected.png' });
+
+function bridgeRpc(msg, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('bridge rpc timeout')), timeoutMs);
+    const onData = (d) => {
+      const lines = d.toString().split('\n').filter(Boolean);
+      for (const line of lines) {
+        try {
+          const parsed = JSON.parse(line);
+          if (parsed.id === msg.id) {
+            clearTimeout(timer);
+            bridge.stdout.removeListener('data', onData);
+            resolve(parsed);
+          }
+        } catch { /* ignore */ }
+      }
+    };
+    bridge.stdout.on('data', onData);
+    bridge.stdin.write(JSON.stringify(msg) + '\n');
+  });
+}
+
+const bInit = await bridgeRpc({ jsonrpc: '2.0', id: 9001, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stdio-ai', version: '1' } } });
+ok('stdio→桥接→浏览器 initialize', bInit?.result?.serverInfo?.name === 'graphnote-mcp');
+const bCreate = await bridgeRpc({ jsonrpc: '2.0', id: 9002, method: 'tools/call', params: { name: 'create_note', arguments: { title: '桥接绘图', source: 'flowchart LR\n  P[输入] --> Q[处理] --> R[输出]' } } });
+const bNote = JSON.parse(bCreate?.result?.content?.[0]?.text ?? '{}');
+ok('stdio 全链路 create_note', !!bNote.note?.id, JSON.stringify(bCreate));
+await waitSvg(page);
+ok('桥接创建的图在画布渲染', await page.evaluate(() => !!document.querySelector('#canvasStage g.node[id*="Q"]')));
+const bLayout = await bridgeRpc({ jsonrpc: '2.0', id: 9003, method: 'tools/call', params: { name: 'set_layout', arguments: { id: bNote.note.id, offsets: { Q: { dx: 0, dy: 90 } } } } });
+ok('stdio 全链路 set_layout', !bLayout?.result?.isError);
+await page.evaluate((id) => window.__graphNote.store.delete(id), bNote.note.id);
+await page.evaluate(() => window.__graphNote.ws.disconnect());
+bridge.kill();
+
+/* ---------- 10. 导出 ---------- */
+section('10. 导出 SVG / PNG / 复制');
+await page.locator('.note-card', { hasText: '产品发布流程' }).click();
+await waitSvg(page);
+await page.click('#exportBtn');
+const dlPromise = page.waitForEvent('download', { timeout: 8000 });
+await page.locator('#exportMenu button[data-act="svg"]').click();
+const dl = await dlPromise;
+ok('SVG 下载触发', dl.suggestedFilename().endsWith('.svg'), dl.suggestedFilename());
+const svgPath = SHOTS + 'export-test.svg';
+await dl.saveAs(svgPath);
+const svgContent = await (await import('node:fs/promises')).readFile(svgPath, 'utf8');
+ok('导出 SVG 内容合法', svgContent.includes('<svg') && svgContent.includes('xmlns'));
+
+await page.click('#exportBtn');
+const dl2Promise = page.waitForEvent('download', { timeout: 15000 });
+await page.locator('#exportMenu button[data-act="png"]').click();
+const dl2 = await dl2Promise;
+ok('PNG 下载触发', dl2.suggestedFilename().endsWith('.png'));
+
+/* ---------- 11. 删除与撤销 / 重命名 ---------- */
+section('11. 删除撤销 / 重命名');
+const countBefore = await page.locator('.note-card').count();
+await page.locator('.note-card', { hasText: '迭代甘特图' }).hover();
+await page.locator('.note-card', { hasText: '迭代甘特图' }).locator('.note-card-del').click();
+await sleep(200);
+ok('删除笔记生效', await page.locator('.note-card').count() === countBefore - 1);
+ok('撤销 Toast 出现', await page.locator('.toast', { hasText: '撤销' }).count() === 1);
+await page.locator('.toast button', { hasText: '撤销' }).click();
+await sleep(200);
+ok('撤销恢复笔记', await page.locator('.note-card').count() === countBefore);
+
+await page.locator('.note-card', { hasText: '系统架构' }).click();
+await waitSvg(page);
+await page.fill('#titleInput', '架构改名测试');
+await page.locator('#titleInput').blur();
+await sleep(500);
+ok('重命名同步侧栏', await page.locator('.note-card', { hasText: '架构改名测试' }).count() === 1);
+await page.reload({ waitUntil: 'networkidle' });
+await waitSvg(page);
+ok('重命名持久化', await page.locator('.note-card', { hasText: '架构改名测试' }).count() === 1);
+
+/* ---------- 12. 缩放 / 视图 ---------- */
+section('12. 缩放与视图');
+const z0 = await page.textContent('#zoomLabel');
+await page.click('#zoomIn');
+const z1 = await page.textContent('#zoomLabel');
+ok('放大生效', z0 !== z1, `${z0} → ${z1}`);
+await page.click('#fitBtn');
+await sleep(100);
+ok('适应画布执行', true);
+await page.click('#zoomLabel');
+ok('点击缩放标签回 100%', (await page.textContent('#zoomLabel')) === '100%');
+
+/* ---------- 13. 移动端 ---------- */
+section('13. 移动端布局');
+const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const mpage = await mctx.newPage();
+const mErrors = [];
+mpage.on('pageerror', (e) => mErrors.push(String(e)));
+await mpage.goto(BASE, { waitUntil: 'networkidle' });
+await waitSvg(mpage);
+ok('移动端渲染成功', await mpage.locator('#canvasStage svg').count() === 1);
+ok('移动端无横向溢出', await mpage.evaluate(() => document.documentElement.scrollWidth <= 391));
+const sidebarHidden = await mpage.evaluate(() => getComputedStyle(document.getElementById('sidebar')).transform !== 'none');
+ok('移动端侧栏默认收起', sidebarHidden);
+await mpage.click('#menuBtn');
+await sleep(300);
+ok('移动端侧栏抽屉打开', await mpage.evaluate(() => document.getElementById('sidebar').classList.contains('open')));
+await mpage.screenshot({ path: SHOTS + '06-mobile-drawer.png' });
+await mpage.locator('.note-card', { hasText: '能力导图' }).click();
+await sleep(400);
+ok('移动端选择笔记后抽屉关闭', await mpage.evaluate(() => !document.getElementById('sidebar').classList.contains('open')));
+ok('移动端思维导图无解析错误', await mpage.evaluate(() => !document.getElementById('canvasStage').innerHTML.includes('parsererror')));
+ok('移动端思维导图标签可见', await mpage.evaluate(() => document.querySelectorAll('#canvasStage foreignObject').length > 10));
+await mpage.click('#mobileTabs button[data-view="code"]');
+await sleep(150);
+ok('移动端代码视图切换', await mpage.evaluate(() => getComputedStyle(document.querySelector('.editor-pane')).display !== 'none'));
+await mpage.click('#mobileTabs button[data-view="canvas"]');
+await sleep(250);
+ok('移动端画布视图切换', await mpage.evaluate(() => getComputedStyle(document.querySelector('.canvas-pane')).display !== 'none'));
+await mpage.screenshot({ path: SHOTS + '07-mobile-canvas.png' });
+ok('移动端无运行时错误', mErrors.length === 0, mErrors.join(' | '));
+await mctx.close();
+
+/* ---------- 14. MCP 设置对话框 ---------- */
+section('14. MCP 对话框');
+await page.click('#mcpBtn');
+await page.waitForSelector('#mcpUrl');
+ok('MCP 对话框打开', await page.locator('.tool-item').count() === 10);
+await sleep(300);
+await page.screenshot({ path: SHOTS + '08-mcp-dialog.png' });
+await page.click('.dialog-close');
+ok('对话框关闭', await page.locator('.dialog-scrim').count() === 0);
+
+/* ---------- 汇总 ---------- */
+section('汇总');
+ok('桌面端无控制台错误', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+ok('桌面端无未捕获异常', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
+
+await browser.close();
+console.log(`\n========== 结果：${passed} 通过 / ${failed} 失败 ==========`);
+if (failed > 0) {
+  console.log('失败项：\n- ' + failures.join('\n- '));
+  process.exit(1);
+}

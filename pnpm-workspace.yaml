@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: true
+# pnpm 10 读取此键
+onlyBuiltDependencies:
+  - esbuild
+# 用户要求使用最新版 mermaid（12.4.0 发布不足 24h，豁免默认冷却期）
+minimumReleaseAgeExclude:
+  - mermaid
