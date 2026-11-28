@@ -93,7 +93,7 @@ await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitSvg(page);
 ok('页面加载并渲染 SVG', await page.locator('#canvasStage svg').count() === 1);
 const seedCount = await page.locator('.note-card').count();
-ok('种子笔记 5 条', seedCount === 5, `实际 ${seedCount}`);
+ok('种子笔记 6 条', seedCount === 6, `实际 ${seedCount}`);
 ok('顶栏标题同步', (await page.inputValue('#titleInput')).includes('产品发布流程'));
 ok('状态栏显示流程图类型', (await page.textContent('#stType')).includes('流程图'));
 await page.screenshot({ path: SHOTS + '01-desktop-seed.png' });
@@ -121,12 +121,40 @@ const sanBad = await page.evaluate(async (tpls) => {
 }, templates);
 ok('全部模板消毒后 SVG 良构', sanBad.length === 0, sanBad.join(' | '));
 
+/* ---------- 2.5 事件风暴 + 全局新粗野主义主题 ---------- */
+section('2.5 事件风暴与全局主题');
+await page.locator('.note-card', { hasText: '事件风暴' }).click();
+await waitSvg(page);
+ok('事件风暴类型徽章', (await page.textContent('#stType')).includes('事件风暴'));
+const esTheme = await page.evaluate(() => {
+  const svg = document.querySelector('#canvasStage svg');
+  const style = svg?.querySelector('style')?.textContent ?? '';
+  const node = svg?.querySelector('g.node[id*="-E1-"] rect');
+  const cs = node ? getComputedStyle(node) : null;
+  return { hasShadowCss: style.includes('drop-shadow'), filter: cs?.filter ?? '', fill: cs?.fill ?? '', stroke: cs?.strokeWidth ?? '' };
+});
+ok('全局主题 CSS 注入 SVG', esTheme.hasShadowCss);
+ok('sticky 节点硬阴影生效', esTheme.filter.includes('drop-shadow'), esTheme.filter);
+ok('事件节点橙色填充', esTheme.fill === 'rgb(255, 159, 69)', esTheme.fill);
+ok('墨线描边加粗', parseFloat(esTheme.stroke) >= 2, esTheme.stroke);
+const esExport = await page.evaluate(() => window.__graphNote.canvas.exportSVG());
+ok('导出 SVG 保留主题样式', !!esExport && esExport.includes('drop-shadow') && esExport.includes('stroke-width'));
+const esBefore = parseTranslate(await nodeTransform(page, 'E1'));
+const esC = await nodeCenter(page, 'E1');
+ok('找到事件节点 E1', !!esC && !!esBefore);
+await drag(page, esC, 70, 50);
+const esAfter = parseTranslate(await nodeTransform(page, 'E1'));
+ok('事件节点可拖拽调整', !!esAfter && (Math.abs(esAfter.x - esBefore.x) > 20 || Math.abs(esAfter.y - esBefore.y) > 20), JSON.stringify({ esBefore, esAfter }));
+await page.screenshot({ path: SHOTS + '09-eventstorming.png' });
+await page.click('#resetBtn');
+await sleep(150);
+
 /* ---------- 3. 搜索 / 新建 / 编辑 ---------- */
 section('3. 搜索 / 新建 / 编辑');
 await page.fill('#searchInput', '时序');
 ok('搜索过滤生效', await page.locator('.note-card').count() === 1);
 await page.fill('#searchInput', '');
-ok('清空搜索恢复', await page.locator('.note-card').count() === 5);
+ok('清空搜索恢复', await page.locator('.note-card').count() === 6);
 
 await page.click('#newBtn');
 await page.waitForSelector('.template-grid');
@@ -135,7 +163,7 @@ await sleep(300);
 await page.screenshot({ path: SHOTS + '02-template-dialog.png' });
 await page.locator('.template-card', { hasText: '流程图' }).first().click();
 await waitSvg(page);
-ok('新建笔记成功', await page.locator('.note-card').count() === 6);
+ok('新建笔记成功', await page.locator('.note-card').count() === 7);
 ok('新笔记成为活动项', (await page.inputValue('#titleInput')).includes('流程图'));
 
 await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');

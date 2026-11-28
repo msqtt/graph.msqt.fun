@@ -198,6 +198,7 @@ async function renderActive(keepView: boolean) {
     errorBox.classList.remove('show');
     errorLine = 0;
     canvas.show(res.svg, note.layout, keepView);
+    if (!keepView && detectType(note.source) === 'eventstorming') canvas.fitBoard();
     lastRenderMs = res.ms;
   } else {
     errorText.textContent = res.error ?? '未知错误';

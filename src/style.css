@@ -304,6 +304,7 @@ body {
   border: 2px solid var(--ink);
   border-radius: 5px;
   background: var(--surface);
+  color: var(--ink);
   white-space: nowrap;
 }
 .badge-flowchart { background: var(--main); }
@@ -313,6 +314,7 @@ body {
 .badge-gantt, .badge-timeline { background: var(--orange); }
 .badge-pie, .badge-quadrant, .badge-radar, .badge-treemap { background: var(--pink); }
 .badge-er { background: #8ee3e0; }
+.badge-eventstorming { background: var(--orange); }
 .badge-git { background: #ffd6a5; }
 .badge-other { background: var(--paper-deep); }
 .badge-ok { background: var(--success); }

@@ -9,7 +9,61 @@ export interface Template {
   source: string;
 }
 
+/** 事件风暴 sticky 板（mermaid 无原生图型，以标记注释 + flowchart 承载，配色遵循 EventStorming 惯例） */
+export const EVENT_STORMING_SOURCE = `%% graphnote:eventstorming
+flowchart TB
+  U1[买家]:::actor --> C1[提交订单]:::command
+  subgraph 下单域
+    C1 --> E1[订单已创建]:::event
+    E1 --> P1[库存预留策略]:::policy
+    E1 -.-> H1[? 超卖风险]:::hotspot
+  end
+  subgraph 支付域
+    P1 --> C2[发起支付]:::command
+    C2 --> E2[支付已完成]:::event
+    C2 -.-> A1[订单聚合]:::aggregate
+  end
+  subgraph 履约域
+    E2 --> C3[创建运单]:::command
+    C3 --> E3[包裹已发出]:::event
+    E3 -.-> R1[订单看板]:::readmodel
+  end
+  subgraph 售后域
+    E3 --> E4[退款已完成]:::event
+    E4 -.-> X1[支付网关]:::external
+  end
+  subgraph 图例
+    direction LR
+    L1[领域事件]:::event
+    L2[命令]:::command
+    L3[策略]:::policy
+    L4[聚合]:::aggregate
+    L5[读模型]:::readmodel
+    L6[热点]:::hotspot
+    L7[外部系统]:::external
+    L8[角色]:::actor
+    L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5 ~~~ L6 ~~~ L7 ~~~ L8
+  end
+  E4 ~~~ L1
+  classDef event fill:#ff9f45,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef command fill:#5ca8ff,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef policy fill:#b79cff,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef aggregate fill:#ffdc58,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef readmodel fill:#7ce577,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef hotspot fill:#ff6bb5,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef external fill:#d9d2c0,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  classDef actor fill:#fff3bf,stroke:#111,stroke-width:3px,color:#111,font-size:14px
+  style 下单域 fill:#fffdf5,stroke:#111,stroke-width:2px
+  style 支付域 fill:#fffdf5,stroke:#111,stroke-width:2px
+  style 履约域 fill:#fffdf5,stroke:#111,stroke-width:2px
+  style 售后域 fill:#fffdf5,stroke:#111,stroke-width:2px
+  style 图例 fill:#f5ead0,stroke:#111,stroke-width:2px`;
+
 export const TEMPLATES: Template[] = [
+  {
+    type: 'eventstorming', name: '事件风暴', desc: 'DDD sticky 板：事件/命令/策略/聚合/热点', icon: '🌪', color: 'var(--orange)',
+    source: EVENT_STORMING_SOURCE,
+  },
   {
     type: 'flowchart', name: '流程图', desc: '节点 + 分支 + 子图', icon: '⧉', color: 'var(--main)',
     source: `flowchart TD
@@ -357,5 +411,9 @@ export const SEED_NOTES: Array<{ title: string; source: string }> = [
   ui:B --> T:store
   engine:R --> L:mcp
   ai:L --> R:mcp`,
+  },
+  {
+    title: '🌪️ 订单履约事件风暴',
+    source: EVENT_STORMING_SOURCE,
   },
 ];

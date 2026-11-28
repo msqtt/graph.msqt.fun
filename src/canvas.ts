@@ -83,16 +83,34 @@ export class Canvas {
   fit() {
     if (!this.svg) return;
     const vb = this.svg.viewBox?.baseVal;
-    const w = vb?.width || this.svg.getBBox().width || 100;
-    const h = vb?.height || this.svg.getBBox().height || 100;
+    // 旋转标签等可能溢出 viewBox（如 gitGraph），取 viewBox 与几何包围盒的并集避免裁切
+    const bb = this.svg.getBBox();
+    const x0 = Math.min(vb?.x ?? bb.x, bb.x);
+    const y0 = Math.min(vb?.y ?? bb.y, bb.y);
+    const w = Math.max((vb?.x ?? 0) + (vb?.width ?? 0), bb.x + bb.width) - x0 || 100;
+    const h = Math.max((vb?.y ?? 0) + (vb?.height ?? 0), bb.y + bb.height) - y0 || 100;
     const cw = this.pane.clientWidth;
     const ch = this.pane.clientHeight;
     // 顶部工具栏 / 底部提示条会遮挡画布，fit 时为它们预留空间
     const padX = 48, padTop = 76, padBottom = 64;
     const s = Math.min((cw - padX * 2) / w, (ch - padTop - padBottom) / h, 2);
     this.scale = Math.max(0.05, s);
-    this.tx = (cw - w * this.scale) / 2 - (vb?.x ?? 0) * this.scale;
-    this.ty = padTop + (ch - padTop - padBottom - h * this.scale) / 2 - (vb?.y ?? 0) * this.scale;
+    // 舞台左边缘对应 vb.x，仅当包围盒溢出 viewBox 时才补偿差值
+    this.tx = (cw - w * this.scale) / 2 - (x0 - (vb?.x ?? x0)) * this.scale;
+    this.ty = padTop + (ch - padTop - padBottom - h * this.scale) / 2 - (y0 - (vb?.y ?? y0)) * this.scale;
+    this.applyTransform();
+  }
+
+  // 大型 sticky 板全图 fit 后标签不可读：改为不低于 minScale 的顶部锚定视图
+  fitBoard(minScale = 0.75) {
+    if (!this.svg) return;
+    this.fit();
+    if (this.scale >= minScale) return;
+    const vb = this.svg.viewBox?.baseVal;
+    const bb = this.svg.getBBox();
+    this.scale = minScale;
+    this.tx = (this.pane.clientWidth - bb.width * this.scale) / 2 - (bb.x - (vb?.x ?? bb.x)) * this.scale;
+    this.ty = 76 - (bb.y - (vb?.y ?? bb.y)) * this.scale;
     this.applyTransform();
   }
 
@@ -114,8 +132,8 @@ export class Canvas {
     const w = vb?.width ?? 100;
     const h = vb?.height ?? 100;
     this.scale = 1;
-    this.tx = (this.pane.clientWidth - w) / 2 - (vb?.x ?? 0);
-    this.ty = (this.pane.clientHeight - h) / 2 - (vb?.y ?? 0);
+    this.tx = (this.pane.clientWidth - w) / 2;
+    this.ty = (this.pane.clientHeight - h) / 2;
     this.applyTransform();
   }
 

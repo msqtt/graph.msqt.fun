@@ -28,12 +28,14 @@ export const DIAGRAM_TYPES = [
   'flowchart', 'sequence', 'class', 'state', 'er', 'gantt', 'pie', 'journey',
   'mindmap', 'timeline', 'gitGraph', 'quadrant', 'requirement', 'sankey',
   'xychart', 'block', 'packet', 'architecture', 'radar', 'treemap', 'kanban',
-  'c4', 'unknown',
+  'c4', 'eventstorming', 'unknown',
 ] as const;
 
 export type DiagramType = (typeof DIAGRAM_TYPES)[number];
 
 export function detectType(source: string): DiagramType {
+  // 事件风暴：mermaid 无原生图型，约定以 %% graphnote:eventstorming 标记的 flowchart sticky 板
+  if (/(^|\n)%%\s*graphnote:eventstorming/.test(source)) return 'eventstorming';
   const s = source.replace(/^\s*(%%[^\n]*\n\s*)*/, '').trimStart();
   const first = s.split(/[\s\n]/, 1)[0]?.toLowerCase() ?? '';
   const map: Array<[RegExp, DiagramType]> = [
@@ -88,12 +90,13 @@ export const TYPE_LABELS: Record<string, string> = {
   treemap: '矩形树图',
   kanban: '看板',
   c4: 'C4 图',
+  eventstorming: '事件风暴',
 
   unknown: '未知',
 };
 
 export function badgeClass(t: string): string {
-  const known = ['flowchart', 'sequence', 'class', 'state', 'mindmap', 'gantt', 'timeline', 'pie', 'quadrant', 'radar', 'treemap', 'er'];
+  const known = ['flowchart', 'sequence', 'class', 'state', 'mindmap', 'gantt', 'timeline', 'pie', 'quadrant', 'radar', 'treemap', 'er', 'eventstorming'];
   if (known.includes(t)) return `badge-${t}`;
   if (t === 'gitGraph') return 'badge-git';
   return 'badge-other';

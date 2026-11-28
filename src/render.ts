@@ -3,13 +3,107 @@ import mermaid from 'mermaid';
 let initialized = false;
 let renderSeq = 0;
 
+/** 全图型 neobrutalism 默认风格：墨线描边 + 硬阴影 + 粗标签（随 SVG 内嵌，导出保留） */
+const NEO_THEME_CSS = `
+.node rect.label-container, .node polygon.label-container, .node circle.label-container,
+.node rect.basic, .node polygon.basic, .node circle.basic,
+path.outer-path, path.node-bkg,
+rect.actor, rect.note, rect.activation,
+rect.task, circle.face,
+path.pieCircle,
+circle.commit, rect.branchLabelBkg,
+rect.packetBlock, rect.treemapLeaf, rect.treemapSectionHeader,
+g.node > rect, g.node > polygon, g.node > circle {
+  stroke: #111111;
+  stroke-width: 2.5px;
+  filter: drop-shadow(3px 3px 0 #111111);
+}
+rect.packetBlock { fill: #fffdf5; }
+rect.treemapLeaf { fill-opacity: 1; }
+g[class*="leaf0x"] rect.treemapLeaf, g[class*="leaf4x"] rect.treemapLeaf { fill: #ffdc58; }
+g[class*="leaf1x"] rect.treemapLeaf, g[class*="leaf5x"] rect.treemapLeaf { fill: #5ca8ff; }
+g[class*="leaf2x"] rect.treemapLeaf, g[class*="leaf6x"] rect.treemapLeaf { fill: #ff6bb5; }
+g[class*="leaf3x"] rect.treemapLeaf, g[class*="leaf7x"] rect.treemapLeaf { fill: #7ce577; }
+/* architecture 图标底色为内联硬编码，需 !important 覆盖 */
+rect[style*="#087ebf"] {
+  fill: #5ca8ff !important;
+  stroke: #111111 !important;
+  stroke-width: 2.5px !important;
+  filter: drop-shadow(3px 3px 0 #111111);
+}
+rect.commit-label-bkg { stroke: #111111; stroke-width: 2px; opacity: 1; filter: drop-shadow(2px 2px 0 #111111); }
+circle.pieOuterCircle { stroke: #111111; stroke-width: 3px; }
+g.legend rect { stroke: #111111; stroke-width: 2px; }
+g.divider path, g.neo-line path, path.row-rect-odd, path.row-rect-even {
+  stroke: #111111; stroke-width: 1.5px;
+}
+g.cluster rect { stroke: #111111; stroke-width: 2.5px; }
+rect.node-bkg, g.quadrant rect, rect.treemapSection, rect.journey-section {
+  stroke: #111111; stroke-width: 2px;
+}
+path.flowchart-link, path.transition, path.relation, path.relationshipLine,
+g.edgePaths path.edge, line.messageLine0, line.messageLine1 {
+  stroke-width: 2.5px;
+}
+[class^="bar-plot"] rect { stroke: #111111; stroke-width: 2px; filter: drop-shadow(2px 2px 0 #111111); }
+[class^="line-plot"] path, path.axis-line { stroke-width: 2.5px; }
+g.data-point circle { stroke: #111111; stroke-width: 2.5px; filter: drop-shadow(2px 2px 0 #111111); }
+path.link { stroke-opacity: 0.45; }
+[class^="radarCurve"] { stroke-width: 3px; }
+circle.radarGraticule { stroke: #c9bd9f; }
+svg text { font-weight: 700; }
+`;
+
 export function initMermaid() {
   if (initialized) return;
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'antiscript',
     theme: 'base',
+    themeCSS: NEO_THEME_CSS,
     fontFamily: "'Space Grotesk', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+    c4: {
+      person_bg_color: '#ff9f45',
+      person_border_color: '#111111',
+      external_person_bg_color: '#d9d2c0',
+      external_person_border_color: '#111111',
+      system_bg_color: '#5ca8ff',
+      system_border_color: '#111111',
+      system_db_bg_color: '#5ca8ff',
+      system_db_border_color: '#111111',
+      system_queue_bg_color: '#5ca8ff',
+      system_queue_border_color: '#111111',
+      external_system_bg_color: '#d9d2c0',
+      external_system_border_color: '#111111',
+      external_system_db_bg_color: '#d9d2c0',
+      external_system_db_border_color: '#111111',
+      external_system_queue_bg_color: '#d9d2c0',
+      external_system_queue_border_color: '#111111',
+      container_bg_color: '#7ce577',
+      container_border_color: '#111111',
+      container_db_bg_color: '#7ce577',
+      container_db_border_color: '#111111',
+      container_queue_bg_color: '#7ce577',
+      container_queue_border_color: '#111111',
+      external_container_bg_color: '#d9d2c0',
+      external_container_border_color: '#111111',
+      external_container_db_bg_color: '#d9d2c0',
+      external_container_db_border_color: '#111111',
+      external_container_queue_bg_color: '#d9d2c0',
+      external_container_queue_border_color: '#111111',
+      component_bg_color: '#ffdc58',
+      component_border_color: '#111111',
+      component_db_bg_color: '#ffdc58',
+      component_db_border_color: '#111111',
+      component_queue_bg_color: '#ffdc58',
+      component_queue_border_color: '#111111',
+      external_component_bg_color: '#d9d2c0',
+      external_component_border_color: '#111111',
+      external_component_db_bg_color: '#d9d2c0',
+      external_component_db_border_color: '#111111',
+      external_component_queue_bg_color: '#d9d2c0',
+      external_component_queue_border_color: '#111111',
+    },
     themeVariables: {
       primaryColor: '#ffdc58',
       primaryBorderColor: '#111111',
@@ -87,6 +181,85 @@ export function initMermaid() {
       fillType5: '#b79cff',
       fillType6: '#ff9f45',
       fillType7: '#8ee3e0',
+      quadrant1Fill: '#ffdc58',
+      quadrant2Fill: '#5ca8ff',
+      quadrant3Fill: '#7ce577',
+      quadrant4Fill: '#ff6bb5',
+      quadrant1TextFill: '#111111',
+      quadrant2TextFill: '#111111',
+      quadrant3TextFill: '#111111',
+      quadrant4TextFill: '#111111',
+      quadrantPointFill: '#111111',
+      quadrantPointTextFill: '#111111',
+      quadrantXAxisTextFill: '#111111',
+      quadrantYAxisTextFill: '#111111',
+      quadrantInternalBorderStrokeFill: '#111111',
+      quadrantExternalBorderStrokeFill: '#111111',
+      quadrantTitleFill: '#111111',
+      git0: '#ffdc58',
+      git1: '#5ca8ff',
+      git2: '#ff6bb5',
+      git3: '#7ce577',
+      git4: '#b79cff',
+      git5: '#ff9f45',
+      git6: '#8ee3e0',
+      git7: '#ff5c5c',
+      gitBranchLabel0: '#111111',
+      gitBranchLabel1: '#111111',
+      gitBranchLabel2: '#111111',
+      gitBranchLabel3: '#111111',
+      gitBranchLabel4: '#111111',
+      gitBranchLabel5: '#111111',
+      gitBranchLabel6: '#111111',
+      gitBranchLabel7: '#111111',
+      commitLabelColor: '#111111',
+      commitLabelBackground: '#fffdf5',
+      commitLabelFontSize: '12px',
+      tagLabelColor: '#111111',
+      tagLabelBackground: '#ffdc58',
+      tagLabelBorder: '#111111',
+      tagLabelFontSize: '12px',
+      cScale0: '#ffdc58',
+      cScale1: '#5ca8ff',
+      cScale2: '#ff6bb5',
+      cScale3: '#7ce577',
+      cScale4: '#b79cff',
+      cScale5: '#ff9f45',
+      cScale6: '#8ee3e0',
+      cScale7: '#ff5c5c',
+      cScaleLabel0: '#111111',
+      cScaleLabel1: '#111111',
+      cScaleLabel2: '#111111',
+      cScaleLabel3: '#111111',
+      cScaleLabel4: '#111111',
+      cScaleLabel5: '#111111',
+      cScaleLabel6: '#111111',
+      cScaleLabel7: '#111111',
+      pieOpacity: '1',
+      xyChart: {
+        backgroundColor: '#fdf6e3',
+        titleColor: '#111111',
+        xAxisTitleColor: '#111111',
+        xAxisLabelColor: '#4a4a44',
+        xAxisTickColor: '#111111',
+        xAxisLineColor: '#111111',
+        yAxisTitleColor: '#111111',
+        yAxisLabelColor: '#4a4a44',
+        yAxisTickColor: '#111111',
+        yAxisLineColor: '#111111',
+        plotColorPalette: '#ffdc58,#5ca8ff,#ff6bb5,#7ce577,#b79cff,#ff9f45,#8ee3e0,#ff5c5c',
+      },
+      radar: {
+        axisColor: '#111111',
+        axisStrokeWidth: 2,
+        axisLabelFontSize: 12,
+        curveOpacity: 0.3,
+        curveStrokeWidth: 3,
+        graticuleColor: '#c9bd9f',
+        graticuleStrokeWidth: 1.5,
+        legendFontSize: 12,
+        legendBoxFillColor: '#fffdf5',
+      },
     },
     flowchart: { curve: 'basis', htmlLabels: true, padding: 14 },
     sequence: { useMaxWidth: false, mirrorActors: true },
@@ -125,7 +298,11 @@ export async function renderSource(source: string): Promise<RenderResult> {
   const id = `gn-render-${++renderSeq}`;
   try {
     const { svg } = await mermaid.render(id, source);
-    return { ok: true, svg, ms: Math.round(performance.now() - t0) };
+    // C4 标签白字为内联 !important，样式表无法覆盖，只能在源头改色
+    const fixed = svg.includes('c4-shape')
+      ? svg.replace(/color:#FFFFFF !important/g, 'color:#111111 !important').replace(/fill:#FFFFFF !important/g, 'fill:#111111 !important')
+      : svg;
+    return { ok: true, svg: fixed, ms: Math.round(performance.now() - t0) };
   } catch (e) {
     // mermaid 失败时可能残留临时节点
     document.getElementById(id)?.remove();
