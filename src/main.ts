@@ -1,6 +1,7 @@
 import './style.css';
 import { store, loadMcpSettings, saveMcpSettings } from './store';
 import { renderSource } from './render';
+import { highlightMermaid } from './highlight';
 import { Canvas } from './canvas';
 import { TEMPLATES } from './templates';
 import { detectType, TYPE_LABELS, badgeClass, type Note } from './types';
@@ -67,7 +68,10 @@ app.innerHTML = `
           <button class="btn btn-sm btn-main" id="renderBtn" title="Ctrl+Enter">渲染</button>
         </div>
         <div class="editor-body">
-          <textarea class="code-area" id="codeArea" spellcheck="false" placeholder="在此编写 Mermaid 源码…&#10;例如：&#10;flowchart TD&#10;  A[开始] --> B[结束]"></textarea>
+          <div class="code-wrap" id="codeWrap">
+            <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
+            <textarea class="code-area" id="codeArea" spellcheck="false" placeholder="在此编写 Mermaid 源码…&#10;例如：&#10;flowchart TD&#10;  A[开始] --> B[结束]"></textarea>
+          </div>
           <div class="error-box" id="errorBox"><strong>⚠ 语法错误</strong><span id="errorText"></span></div>
         </div>
       </section>
@@ -192,12 +196,15 @@ async function renderActive(keepView: boolean) {
   if (token !== renderToken) return;
   if (res.ok) {
     errorBox.classList.remove('show');
+    errorLine = 0;
     canvas.show(res.svg, note.layout, keepView);
     lastRenderMs = res.ms;
   } else {
     errorText.textContent = res.error ?? '未知错误';
     errorBox.classList.add('show');
+    errorLine = parseInt(/on line (\d+)/.exec(res.error ?? '')?.[1] ?? '0', 10);
   }
+  refreshHighlight();
   updateStatus();
 }
 
@@ -315,12 +322,14 @@ function syncFromStore() {
   if (store.activeId !== lastActiveId) {
     lastActiveId = store.activeId;
     if (document.activeElement !== codeArea) codeArea.value = note?.source ?? '';
+    refreshHighlight();
     void renderActive(false);
     return;
   }
   if (!note) { void renderActive(false); return; }
   if (document.activeElement !== codeArea && codeArea.value !== note.source) {
     codeArea.value = note.source;
+    refreshHighlight();
     void renderActive(false);
     return;
   }
@@ -352,6 +361,34 @@ codeArea.addEventListener('keydown', (e) => {
   }
 });
 
+/* ================= 语法高亮（透明 textarea + 背后高亮层） ================= */
+const codeWrap = $('codeWrap');
+const codeHighlight = $('codeHighlight');
+let errorLine = 0;
+function syncHighlightScroll() {
+  codeHighlight.scrollTop = codeArea.scrollTop;
+  codeHighlight.scrollLeft = codeArea.scrollLeft;
+}
+function syncHighlightBox() {
+  // 让高亮层与 textarea 的内容盒完全重合（扣除滚动条占位）
+  codeHighlight.style.right = `${codeArea.offsetWidth - codeArea.clientWidth}px`;
+  codeHighlight.style.bottom = `${codeArea.offsetHeight - codeArea.clientHeight}px`;
+}
+function refreshHighlight() {
+  codeHighlight.innerHTML = highlightMermaid(codeArea.value, errorLine);
+  syncHighlightBox();
+  syncHighlightScroll();
+}
+codeArea.addEventListener('scroll', syncHighlightScroll);
+codeArea.addEventListener('input', refreshHighlight);
+// 中文输入法组合期间显示原文，避免透明字色吞掉候选串
+codeArea.addEventListener('compositionstart', () => codeWrap.classList.add('composing'));
+codeArea.addEventListener('compositionend', () => {
+  codeWrap.classList.remove('composing');
+  refreshHighlight();
+});
+new ResizeObserver(() => { syncHighlightBox(); syncHighlightScroll(); }).observe(codeArea);
+
 let titleTimer: ReturnType<typeof setTimeout> | null = null;
 titleInput.addEventListener('input', () => {
   const n = store.active;
@@ -376,6 +413,7 @@ templateSelect.addEventListener('change', () => {
   if (!n) { store.create(`${t.name}笔记`, t.source); return; }
   store.update(n.id, { source: t.source });
   codeArea.value = t.source;
+  refreshHighlight();
   void renderActive(false);
   toast(`已插入「${t.name}」模板`, 'success');
 });
@@ -712,6 +750,7 @@ renderNoteList();
 const initial = store.active;
 titleInput.value = initial?.title ?? '';
 codeArea.value = initial?.source ?? '';
+refreshHighlight();
 lastActiveId = store.activeId;
 void renderActive(false);
 if (mcpSettings.autoConnect && mcpSettings.relayUrl) {

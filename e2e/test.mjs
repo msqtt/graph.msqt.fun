@@ -149,6 +149,58 @@ await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]'
 await sleep(700);
 ok('修复后错误消失', await page.locator('#errorBox.show').count() === 0);
 
+/* ---------- 3.5 代码区语法高亮 ---------- */
+section('3.5 代码区语法高亮');
+const hl = await page.evaluate(() => {
+  const ta = document.getElementById('codeArea'), pre = document.getElementById('codeHighlight');
+  return {
+    kw: pre.querySelectorAll('.tk-kw').length,
+    op: pre.querySelectorAll('.tk-op').length,
+    br: pre.querySelectorAll('.tk-br').length,
+    text: pre.textContent === ta.value.replace(/\n/g, ''),
+    lines: pre.children.length === ta.value.split('\n').length,
+  };
+});
+ok('高亮 token 生成', hl.kw >= 1 && hl.op >= 2 && hl.br >= 4, JSON.stringify(hl));
+ok('高亮层文本与源码一致', hl.text && hl.lines, JSON.stringify(hl));
+await page.evaluate(() => {
+  const ta = document.getElementById('codeArea');
+  ta.value = 'flowchart TD\n' + Array.from({ length: 80 }, (_, i) => `  N${i}[节点${i}] --> N${i + 1}[下一节点] %% 注释 ${'long'.repeat(30)}`).join('\n');
+  ta.dispatchEvent(new Event('input'));
+});
+await sleep(600);
+const sync = await page.evaluate(() => {
+  const ta = document.getElementById('codeArea'), pre = document.getElementById('codeHighlight');
+  ta.scrollTop = 300; ta.scrollLeft = 150;
+  ta.dispatchEvent(new Event('scroll'));
+  const v = [ta.scrollTop, ta.scrollLeft, pre.scrollTop, pre.scrollLeft];
+  ta.scrollTop = 0; ta.scrollLeft = 0;
+  ta.dispatchEvent(new Event('scroll'));
+  return v;
+});
+ok('高亮层滚动同步', sync[0] > 0 && sync[0] === sync[2] && sync[1] === sync[3], JSON.stringify(sync));
+const ime = await page.evaluate(() => {
+  const ta = document.getElementById('codeArea');
+  ta.dispatchEvent(new CompositionEvent('compositionstart'));
+  const during = getComputedStyle(ta).color;
+  ta.dispatchEvent(new CompositionEvent('compositionend'));
+  return { during, after: getComputedStyle(ta).color };
+});
+ok('IME 组合期间显示原文', ime.during === 'rgb(17, 17, 17)' && ime.after === 'rgba(0, 0, 0, 0)', JSON.stringify(ime));
+await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  bad [[[');
+await sleep(700);
+ok('错误行高亮标记', await page.evaluate(() => {
+  const pre = document.getElementById('codeHighlight');
+  const e = pre.querySelector('.cl-err');
+  return !!e && Array.from(pre.children).indexOf(e) === 2;
+}));
+await page.fill('#codeArea', 'flowchart TD\n  Start([启动]) --> Check{检查清单}\n  Check -->|通过| Build[构建产物]\n  %% 注释 comment\n  style Start fill:#7ce577,stroke:#111\n  Build --> Test["E2E 测试"]');
+await sleep(700);
+ok('错误行标记清除', await page.locator('#codeHighlight .cl-err').count() === 0);
+await page.screenshot({ path: SHOTS + '03b-syntax-highlight.png' });
+await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
+await sleep(700);
+
 /* ---------- 4. 手动布局：节点拖拽 + 连线重路由 ---------- */
 section('4. 手动布局拖拽');
 const before = parseTranslate(await nodeTransform(page, 'Y'));
@@ -459,6 +511,10 @@ ok('移动端思维导图标签可见', await mpage.evaluate(() => document.quer
 await mpage.click('#mobileTabs button[data-view="code"]');
 await sleep(150);
 ok('移动端代码视图切换', await mpage.evaluate(() => getComputedStyle(document.querySelector('.editor-pane')).display !== 'none'));
+ok('移动端代码高亮可见', await mpage.evaluate(() => {
+  const pre = document.getElementById('codeHighlight');
+  return pre.children.length > 0 && getComputedStyle(pre).visibility === 'visible';
+}));
 await mpage.click('#mobileTabs button[data-view="canvas"]');
 await sleep(250);
 ok('移动端画布视图切换', await mpage.evaluate(() => getComputedStyle(document.querySelector('.canvas-pane')).display !== 'none'));
