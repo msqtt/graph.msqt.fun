@@ -26,10 +26,12 @@ rect.boundary-body, rect.swimlane-title, rect.cynefinItem, rect.packetBlock {
 }
 rect.packetBlock { fill: #ffffff; }
 rect.treemapLeaf { fill-opacity: 1; }
-g[class*="leaf0x"] rect.treemapLeaf, g[class*="leaf4x"] rect.treemapLeaf { fill: #316ac5; }
-g[class*="leaf1x"] rect.treemapLeaf, g[class*="leaf5x"] rect.treemapLeaf { fill: #a6caf0; }
-g[class*="leaf2x"] rect.treemapLeaf, g[class*="leaf6x"] rect.treemapLeaf { fill: #3c9a3c; }
-g[class*="leaf3x"] rect.treemapLeaf, g[class*="leaf7x"] rect.treemapLeaf { fill: #e8a33d; }
+g[class*="leaf0x"] rect.treemapLeaf, g[class*="leaf4x"] rect.treemapLeaf { fill: #a6caf0; }
+g[class*="leaf1x"] rect.treemapLeaf, g[class*="leaf5x"] rect.treemapLeaf { fill: #b5dcb5; }
+g[class*="leaf2x"] rect.treemapLeaf, g[class*="leaf6x"] rect.treemapLeaf { fill: #f5d7a1; }
+g[class*="leaf3x"] rect.treemapLeaf, g[class*="leaf7x"] rect.treemapLeaf { fill: #e8c6d8; }
+rect.treemapSection.section1 { fill: #c1d2ee; }
+text.treemapLabel, text.treemapValue { fill: #000000 !important; }
 /* architecture 图标底色为内联硬编码，需 !important 覆盖 */
 rect[style*="#087ebf"] {
   fill: #316ac5 !important;
@@ -82,6 +84,56 @@ line.treeView-node-line { stroke: #003c74; stroke-width: 1.5px; }
 .wardley-axis-label, .wardley-stage-label { fill: #000000; }
 .wardley-link { stroke: #003c74; stroke-width: 1.5px; }
 .wardley-trend line { stroke: #d84b2a; stroke-width: 2px; }
+/* mindmap / timeline：默认用饱和 cScale 色块，统一为 Luna 粉彩 */
+g.mindmap-node.section--1 circle, g.mindmap-node.section--1 path, g.mindmap-node.section--1 rect,
+g.timeline-node.section--1 path.node-bkg { fill: #c1d2ee; }
+g.mindmap-node.section-0 path, g.mindmap-node.section-0 circle, g.mindmap-node.section-0 rect,
+g.timeline-node.section-0 path.node-bkg { fill: #a6caf0; }
+g.mindmap-node.section-1 path, g.mindmap-node.section-1 circle, g.mindmap-node.section-1 rect,
+g.timeline-node.section-1 path.node-bkg { fill: #b5dcb5; }
+g.mindmap-node.section-2 path, g.mindmap-node.section-2 circle, g.mindmap-node.section-2 rect,
+g.timeline-node.section-2 path.node-bkg { fill: #f5d7a1; }
+g.mindmap-node.section-3 path, g.mindmap-node.section-3 circle, g.mindmap-node.section-3 rect,
+g.timeline-node.section-3 path.node-bkg { fill: #e8c6d8; }
+g.mindmap-node.section-4 path, g.mindmap-node.section-4 circle, g.mindmap-node.section-4 rect { fill: #b5d8d8; }
+g.mindmap-node.section-5 path, g.mindmap-node.section-5 circle, g.mindmap-node.section-5 rect { fill: #d6c6e8; }
+g.mindmap-node.section-6 path, g.mindmap-node.section-6 circle, g.mindmap-node.section-6 rect { fill: #ece9d8; }
+g.mindmap-node.section-7 path, g.mindmap-node.section-7 circle, g.mindmap-node.section-7 rect { fill: #f0c9a0; }
+g.mindmap-node path.node-bkg, g.mindmap-node circle, g.mindmap-node polygon { stroke: #003c74; stroke-width: 1.5px; }
+g.edgePaths path.edge { stroke: #7f9db9; stroke-width: 1.5px; }
+/* journey：演员圆 / 脸 / 任务默认草绿 cornsilk，统一 Luna */
+circle.actor-0 { fill: #a6caf0; stroke: #003c74; stroke-width: 1.5px; }
+circle.actor-1 { fill: #b5dcb5; stroke: #003c74; stroke-width: 1.5px; }
+circle.actor-2 { fill: #f5d7a1; stroke: #003c74; stroke-width: 1.5px; }
+circle.actor-3 { fill: #e8c6d8; stroke: #003c74; stroke-width: 1.5px; }
+circle.face { fill: #ffffe1; }
+path.mouth { stroke: #000000; }
+/* sankey：Tableau 调色板 → Luna 粉彩（节点 rect 与渐变 stop 均为呈现属性，CSS 可覆盖） */
+rect[fill="#4e79a7"], stop[stop-color="#4e79a7"] { fill: #a6caf0; stop-color: #a6caf0; }
+rect[fill="#f28e2c"], stop[stop-color="#f28e2c"] { fill: #f5d7a1; stop-color: #f5d7a1; }
+rect[fill="#e15759"], stop[stop-color="#e15759"] { fill: #e8c6d8; stop-color: #e8c6d8; }
+rect[fill="#76b7b2"], stop[stop-color="#76b7b2"] { fill: #b5d8d8; stop-color: #b5d8d8; }
+rect[fill="#59a14f"], stop[stop-color="#59a14f"] { fill: #b5dcb5; stop-color: #b5dcb5; }
+rect[fill="#edc949"], stop[stop-color="#edc949"] { fill: #ffffe1; stop-color: #ffffe1; }
+rect[fill="#af7aa1"], stop[stop-color="#af7aa1"] { fill: #d6c6e8; stop-color: #d6c6e8; }
+rect[fill="#ff9da7"], stop[stop-color="#ff9da7"] { fill: #f0c0b0; stop-color: #f0c0b0; }
+rect[fill="#9c755f"], stop[stop-color="#9c755f"] { fill: #e6d8b8; stop-color: #e6d8b8; }
+rect[fill="#bab0ab"], stop[stop-color="#bab0ab"] { fill: #ece9d8; stop-color: #ece9d8; }
+/* kanban：列头橙 / 卡片灰白 → Luna */
+g.cluster.section-1 > rect { fill: #a6caf0; stroke: #003c74; }
+g.cluster.section-2 > rect { fill: #b5dcb5; stroke: #003c74; }
+g.cluster.section-3 > rect { fill: #f5d7a1; stroke: #003c74; }
+g.cluster.section-4 > rect { fill: #e8c6d8; stroke: #003c74; }
+g.items rect { fill: #ffffff; }
+/* cynefin：四域 material 粉彩 → Luna，混乱域紫红崖 → Luna 红 */
+g.cynefin-backgrounds rect.cynefinDomain:nth-of-type(1) { fill: #b5dcb5; }
+g.cynefin-backgrounds rect.cynefinDomain:nth-of-type(2) { fill: #a6caf0; }
+g.cynefin-backgrounds rect.cynefinDomain:nth-of-type(3) { fill: #f5d7a1; }
+g.cynefin-backgrounds rect.cynefinDomain:nth-of-type(4) { fill: #e8c6d8; }
+path.cynefinCliff { stroke: #d84b2a; }
+path.cynefinConfusion { fill: #d6c6e8; }
+/* railroad：终端淡黄 → balloon */
+g.railroad-terminal rect { fill: #ffffe1; }
 svg text { font-weight: 400; }
 `;
 
