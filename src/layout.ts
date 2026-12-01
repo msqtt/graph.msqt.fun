@@ -20,6 +20,7 @@ interface Item {
   offX: number;          // 生效偏移（含所属 cluster）
   offY: number;
   members: Item[];       // cluster 成员
+  labels: SVGTextElement[]; // 节点外部标签（如 sankey），随节点平移
 }
 
 interface Edge {
@@ -132,7 +133,7 @@ export class LayoutEngine {
         key, el, kind,
         baseX: t.x, baseY: t.y,
         rect: { cx, cy, hw: bb.width / 2, hh: bb.height / 2 },
-        offX: 0, offY: 0, members: [],
+        offX: 0, offY: 0, members: [], labels: [],
       };
     };
 
@@ -162,6 +163,25 @@ export class LayoutEngine {
 
     this.parseEdges();
     this.parseActors();
+    this.parseExternalLabels();
+  }
+
+  // sankey 等图型的节点标签独立于节点 g（g.node-labels），按就近绑定到节点，拖拽时随节点平移
+  private parseExternalLabels() {
+    const labelGroup = this.svg.querySelector('g.node-labels');
+    if (!labelGroup) return;
+    const nodes = this.items.filter((i) => i.kind === 'node');
+    for (const tx of Array.from(labelGroup.querySelectorAll<SVGTextElement>('text'))) {
+      const x = parseFloat(tx.getAttribute('x') ?? '0');
+      const y = parseFloat(tx.getAttribute('y') ?? '0');
+      let best: Item | null = null;
+      let bestD = Infinity;
+      for (const n of nodes) {
+        const d = distToRect(n.rect, { x, y });
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      if (best) best.labels.push(tx);
+    }
   }
 
   private parseEdges() {
@@ -309,6 +329,7 @@ export class LayoutEngine {
       it.offX = own.dx + co.x;
       it.offY = own.dy + co.y;
       setTranslate(it.el, it.baseX + it.offX, it.baseY + it.offY);
+      this.applyLabels(it);
     }
     for (const e of this.edges) this.routeEdge(e);
     for (const a of this.actors) {
@@ -319,6 +340,14 @@ export class LayoutEngine {
 
   private center(it: Item): { x: number; y: number } {
     return { x: it.rect.cx + it.offX, y: it.rect.cy + it.offY };
+  }
+
+  // 外部标签以自身 x/y 定位，附加 translate 即随节点偏移（tspan 一并跟随）
+  private applyLabels(it: Item) {
+    for (const tx of it.labels) {
+      if (it.offX === 0 && it.offY === 0) tx.removeAttribute('transform');
+      else tx.setAttribute('transform', `translate(${it.offX},${it.offY})`);
+    }
   }
 
   private rectOf(it: Item): Rect {
@@ -370,12 +399,17 @@ export class LayoutEngine {
   private shiftActor(a: Actor, dx: number) {
     const delta = dx - a.dx;
     if (delta === 0) return;
+    // mermaid 的 text.actor / messageText 内 tspan 自带 x，会覆盖父 text 的 x，须一并平移
+    const shiftText = (t: SVGTextElement, d: number) => {
+      t.setAttribute('x', String(parseFloat(t.getAttribute('x') ?? '0') + d));
+      for (const ts of Array.from(t.querySelectorAll('tspan'))) {
+        if (ts.hasAttribute('x')) ts.setAttribute('x', String(parseFloat(ts.getAttribute('x') ?? '0') + d));
+      }
+    };
     for (const r of a.rects) {
       r.setAttribute('x', String(parseFloat(r.getAttribute('x') ?? '0') + delta));
     }
-    for (const t of a.texts) {
-      t.setAttribute('x', String(parseFloat(t.getAttribute('x') ?? '0') + delta));
-    }
+    for (const t of a.texts) shiftText(t, delta);
     for (const l of a.lifelines) {
       l.setAttribute('x1', String(parseFloat(l.getAttribute('x1') ?? '0') + delta));
       l.setAttribute('x2', String(parseFloat(l.getAttribute('x2') ?? '0') + delta));
@@ -384,9 +418,7 @@ export class LayoutEngine {
       const attr = m.end === 1 ? 'x1' : 'x2';
       m.el.setAttribute(attr, String(parseFloat(m.el.getAttribute(attr) ?? '0') + delta));
     }
-    for (const mt of a.msgTexts) {
-      mt.el.setAttribute('x', String(parseFloat(mt.el.getAttribute('x') ?? '0') + delta * mt.share));
-    }
+    for (const mt of a.msgTexts) shiftText(mt.el, delta * mt.share);
     a.dx = dx;
   }
 
@@ -440,6 +472,7 @@ export class LayoutEngine {
           m.offX = own.dx + co.x;
           m.offY = own.dy + co.y;
           setTranslate(m.el, m.baseX + m.offX, m.baseY + m.offY);
+          this.applyLabels(m);
         }
         const affected = new Set<Item>([it, ...it.members]);
         for (const e of this.edges) {
@@ -451,6 +484,7 @@ export class LayoutEngine {
         it.offX = own.dx + co.x;
         it.offY = own.dy + co.y;
         setTranslate(it.el, it.baseX + it.offX, it.baseY + it.offY);
+        this.applyLabels(it);
         for (const e of this.edges) {
           if (e.src === it || e.dst === it) this.routeEdge(e);
         }
