@@ -62,6 +62,12 @@
   --statusbar-h: 26px;
   --sidebar-w: 280px;
   --editor-w: 400px;
+
+  /* 行号栏 / 补全弹窗（Luna 化） */
+  --paper-deep: #ece9d8;
+  --border-thin: 1px solid var(--border-blue);
+  --shadow-sm: 2px 2px 0 rgba(0, 0, 0, 0.3);
+  --danger: var(--red);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -364,6 +370,7 @@ input.search-input {
 .tpl-btn { flex: none; }
 .editor-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .code-wrap {
+  --gutter-w: calc(2ch + 18px);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -378,10 +385,30 @@ input.search-input {
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.65;
-  padding: 8px 10px;
+  padding: 8px 10px 8px calc(var(--gutter-w) + 12px);
   tab-size: 2;
   white-space: pre;
 }
+.code-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--gutter-w);
+  padding: 8px 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  text-align: right;
+  color: #808080;
+  background: var(--paper-deep);
+  border-right: var(--border-thin);
+  pointer-events: none;
+  user-select: none;
+}
+.code-gutter .gl { min-height: 1lh; padding-right: 9px; }
+.code-gutter .gl-err { color: var(--danger); font-weight: 700; }
 .code-highlight {
   position: absolute;
   inset: 0;
@@ -424,6 +451,50 @@ input.search-input {
 /* IME 组合期间回落到原文显示，保证候选串可见 */
 .code-wrap.composing .code-highlight { visibility: hidden; }
 .code-wrap.composing .code-area { color: var(--ink); }
+
+.ac-pop {
+  position: absolute;
+  z-index: 40;
+  min-width: 190px;
+  max-width: 340px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--surface);
+  border: var(--border-thin);
+  box-shadow: var(--shadow-sm);
+}
+.ac-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.ac-item.sel { background: var(--sel); color: #fff; }
+.ac-item.sel .ac-detail { color: #fff; }
+.ac-kind {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border: 1px solid var(--border-blue);
+  background: var(--blue);
+}
+.ac-kind.ac-var { background: var(--green); }
+.ac-label { font-weight: 700; }
+.ac-detail {
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .error-box {
   border-top: 1px solid var(--input-border);

@@ -87,13 +87,119 @@ page.on('console', (m) => {
 });
 page.on('pageerror', (e) => pageErrors.push(String(e)));
 
-/* ---------- 1. 启动与种子数据 ---------- */
-section('1. 启动与种子数据');
+/* ---------- 1. 启动与测试夹具（应用不再预置默认笔记） ---------- */
+section('1. 启动与测试夹具');
 await page.goto(BASE, { waitUntil: 'networkidle' });
+ok('首次启动侧栏为空', await page.locator('.note-card').count() === 0);
+const fixtures = await page.evaluate(() => {
+  const src = (type) => window.__graphNote.templates.find((t) => t.type === type)?.source ?? '';
+  return [
+    {
+      title: '🔐 登录时序图',
+      source: `sequenceDiagram
+  autonumber
+  actor U as 用户
+  participant F as 前端
+  participant G as 网关
+  participant A as 认证服务
+  participant D as 数据库
+  U->>F: 输入账号密码
+  F->>G: POST /login
+  G->>A: 转发请求
+  A->>D: 查询用户
+  D-->>A: 用户记录
+  alt 密码正确
+    A-->>G: 签发 JWT
+    G-->>F: 200 + Token
+    F-->>U: 跳转首页
+  else 密码错误
+    A-->>G: 401
+    G-->>F: 错误信息
+    F-->>U: 提示重试
+  end`,
+    },
+    {
+      title: '🧠 图形笔记能力导图',
+      source: `mindmap
+  root((图记<br/>GraphNote))
+    渲染引擎
+      Mermaid 12 全语法
+      33 种图表类型
+      实时错误提示
+    手动布局
+      节点拖拽
+      连线自动重路由
+      布局持久化
+      一键重置
+    AI 接入
+      MCP 协议
+      headless 工具调用
+      WebSocket 桥接
+    导出
+      SVG 矢量
+      PNG 位图`,
+    },
+    {
+      title: '📅 迭代甘特图',
+      source: `gantt
+  title GraphNote 迭代计划
+  dateFormat YYYY-MM-DD
+  axisFormat %m-%d
+  section 核心
+  渲染管线       :done, r1, 2026-11-10, 6d
+  手动布局引擎   :done, r2, after r1, 8d
+  section 接入
+  MCP 服务核心   :active, m1, after r2, 5d
+  传输与桥接     :m2, after m1, 4d
+  section 质量
+  E2E 测试       :t1, after m2, 4d
+  修复与打磨     :t2, after t1, 3d`,
+    },
+    {
+      title: '🏗️ 系统架构',
+      source: `architecture-beta
+  group cloud(cloud)[浏览器]
+  service ui(server)[UI 层] in cloud
+  service engine(server)[渲染引擎] in cloud
+  service store(database)[本地存储] in cloud
+  service mcp(internet)[MCP 服务] in cloud
+  service ai(internet)[AI 助手]
+  ui:R --> L:engine
+  ui:B --> T:store
+  engine:R --> L:mcp
+  ai:L --> R:mcp`,
+    },
+    { title: '🌪️ 订单履约事件风暴', source: src('eventstorming') },
+    { title: '🛒 购物车事件建模', source: src('eventmodeling') },
+    {
+      title: '🚀 产品发布流程',
+      source: `flowchart TD
+  Start([启动发布]) --> Check{检查清单}
+  subgraph 准备阶段
+    Check -->|通过| Build[构建产物]
+    Check -->|未通过| Fix[修复问题]
+    Fix --> Check
+    Build --> Test[E2E 测试]
+  end
+  subgraph 发布阶段
+    Test -->|全部通过| Stage[预发布验证]
+    Test -->|存在失败| Fix
+    Stage --> Prod[正式上线]
+  end
+  Prod --> Monitor[监控告警]
+  Monitor --> Done([完成])
+  style Start fill:#7ce577,stroke:#111,stroke-width:3px
+  style Done fill:#7ce577,stroke:#111,stroke-width:3px
+  style Prod fill:#ffdc58,stroke:#111,stroke-width:3px
+  style Fix fill:#ff5c5c,stroke:#111,stroke-width:3px,color:#fff`,
+    },
+  ];
+});
+await page.evaluate((fx) => { for (const f of fx) window.__graphNote.store.create(f.title, f.source); }, fixtures);
 await waitSvg(page);
 ok('页面加载并渲染 SVG', await page.locator('#canvasStage svg').count() === 1);
 const seedCount = await page.locator('.note-card').count();
-ok('种子笔记 7 条', seedCount === 7, `实际 ${seedCount}`);
+ok('夹具笔记 7 条', seedCount === 7, `实际 ${seedCount}`);
 ok('顶栏标题同步', (await page.inputValue('#titleInput')).includes('产品发布流程'));
 ok('状态栏显示流程图类型', (await page.textContent('#stType')).includes('流程图'));
 await page.screenshot({ path: SHOTS + '01-desktop-seed.png' });
@@ -291,6 +397,43 @@ await page.fill('#codeArea', 'flowchart TD\n  Start([启动]) --> Check{检查�
 await sleep(700);
 ok('错误行标记清除', await page.locator('#codeHighlight .cl-err').count() === 0);
 await page.screenshot({ path: SHOTS + '03b-syntax-highlight.png' });
+await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
+await sleep(700);
+
+/* ---------- 3.6 行号与补全 ---------- */
+section('3.6 行号与补全');
+await page.fill('#codeArea', 'flowchart TD\n  Alpha[甲] --> Beta[乙]\n  Beta --> Gamma[丙]');
+await sleep(500);
+ok('行号数量与源码行数一致', await page.evaluate(() => document.querySelectorAll('#codeGutter .gl').length === document.getElementById('codeArea').value.split('\n').length));
+const gutterSync = await page.evaluate(() => {
+  const ta = document.getElementById('codeArea');
+  const old = ta.value;
+  ta.value = Array.from({ length: 60 }, (_, i) => `N${i}[n] --> N${i + 1}[m]`).join('\n');
+  ta.dispatchEvent(new Event('input'));
+  ta.scrollTop = 120;
+  ta.dispatchEvent(new Event('scroll'));
+  const g = document.getElementById('codeGutter').scrollTop;
+  const lines = document.querySelectorAll('#codeGutter .gl').length;
+  ta.value = old;
+  ta.dispatchEvent(new Event('input'));
+  ta.scrollTop = 0;
+  ta.dispatchEvent(new Event('scroll'));
+  return { g, lines };
+});
+ok('行号随源码行数更新', gutterSync.lines === 60, JSON.stringify(gutterSync));
+ok('行号滚动同步', gutterSync.g === 120, String(gutterSync.g));
+await page.evaluate(() => { const ta = document.getElementById('codeArea'); ta.focus(); const n = ta.value.length; ta.setSelectionRange(n, n); });
+await page.type('#codeArea', '\n  sub');
+await sleep(250);
+ok('语法补全弹窗出现 subgraph', await page.locator('#acPop .ac-item', { hasText: 'subgraph' }).count() === 1);
+await page.keyboard.press('Tab');
+await sleep(150);
+ok('Tab 接受语法补全', (await page.inputValue('#codeArea')).endsWith('subgraph'));
+await page.type('#codeArea', '\n  Al');
+await sleep(250);
+ok('变量补全建议 Alpha', await page.locator('#acPop .ac-item', { hasText: 'Alpha' }).count() === 1);
+await page.keyboard.press('Escape');
+ok('Esc 关闭补全弹窗', await page.locator('#acPop').isHidden());
 await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
 await sleep(700);
 
@@ -587,6 +730,10 @@ const mpage = await mctx.newPage();
 const mErrors = [];
 mpage.on('pageerror', (e) => mErrors.push(String(e)));
 await mpage.goto(BASE, { waitUntil: 'networkidle' });
+await mpage.evaluate(
+  (source) => window.__graphNote.store.create('🧠 图形笔记能力导图', source),
+  fixtures.find((f) => f.title.includes('能力导图')).source,
+);
 await waitSvg(mpage);
 ok('移动端渲染成功', await mpage.locator('#canvasStage svg').count() === 1);
 ok('移动端无横向溢出', await mpage.evaluate(() => document.documentElement.scrollWidth <= 391));

@@ -3,6 +3,7 @@ import './style.css';
 import { store, loadMcpSettings, saveMcpSettings } from './store';
 import { renderSource } from './render';
 import { highlightMermaid } from './highlight';
+import { getSuggestions, type Suggestion } from './complete';
 import { Canvas } from './canvas';
 import { TEMPLATES } from './templates';
 import { detectType, TYPE_LABELS, badgeClass, type Note } from './types';
@@ -88,8 +89,10 @@ app.innerHTML = `
         </div>
         <div class="editor-body">
           <div class="code-wrap" id="codeWrap">
+            <div class="code-gutter" id="codeGutter" aria-hidden="true"></div>
             <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
             <textarea class="code-area" id="codeArea" spellcheck="false" placeholder="在此编写 Mermaid 源码…&#10;例如：&#10;flowchart TD&#10;  A[开始] --> B[结束]"></textarea>
+            <div class="ac-pop" id="acPop" hidden></div>
           </div>
           <div class="error-box" id="errorBox"><strong>⚠ 语法错误</strong><span id="errorText"></span></div>
         </div>
@@ -379,6 +382,12 @@ codeArea.addEventListener('input', () => {
   scheduleRender();
 });
 codeArea.addEventListener('keydown', (e) => {
+  if (acOpen) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); acSel = (acSel + 1) % acItems.length; acMarkSel(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); acSel = (acSel - 1 + acItems.length) % acItems.length; acMarkSel(); return; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); acAccept(acSel); return; }
+    if (e.key === 'Escape') { e.preventDefault(); acHide(); return; }
+  }
   if (e.key === 'Tab') {
     e.preventDefault();
     const s = codeArea.selectionStart;
@@ -387,6 +396,7 @@ codeArea.addEventListener('keydown', (e) => {
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault();
+    acHide();
     if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
     void renderActive(true);
   }
@@ -395,10 +405,12 @@ codeArea.addEventListener('keydown', (e) => {
 /* ================= 语法高亮（透明 textarea + 背后高亮层） ================= */
 const codeWrap = $('codeWrap');
 const codeHighlight = $('codeHighlight');
+const codeGutter = $('codeGutter');
 let errorLine = 0;
 function syncHighlightScroll() {
   codeHighlight.scrollTop = codeArea.scrollTop;
   codeHighlight.scrollLeft = codeArea.scrollLeft;
+  codeGutter.scrollTop = codeArea.scrollTop;
 }
 function syncHighlightBox() {
   // 让高亮层与 textarea 的内容盒完全重合（扣除滚动条占位）
@@ -407,6 +419,13 @@ function syncHighlightBox() {
 }
 function refreshHighlight() {
   codeHighlight.innerHTML = highlightMermaid(codeArea.value, errorLine);
+  const lineCount = codeArea.value.split('\n').length;
+  let gutterHtml = '';
+  for (let i = 1; i <= lineCount; i++) {
+    gutterHtml += `<div class="gl${errorLine === i ? ' gl-err' : ''}">${i}</div>`;
+  }
+  codeGutter.innerHTML = gutterHtml;
+  codeWrap.style.setProperty('--gutter-w', `calc(${Math.max(2, String(lineCount).length)}ch + 18px)`);
   syncHighlightBox();
   syncHighlightScroll();
 }
@@ -419,6 +438,91 @@ codeArea.addEventListener('compositionend', () => {
   refreshHighlight();
 });
 new ResizeObserver(() => { syncHighlightBox(); syncHighlightScroll(); }).observe(codeArea);
+
+/* ================= 补全（语法关键词 + 源码变量） ================= */
+const acPop = $('acPop');
+let acItems: Suggestion[] = [];
+let acStart = 0;
+let acSel = 0;
+let acOpen = false;
+const measureCtx = document.createElement('canvas').getContext('2d')!;
+
+function acHide() {
+  acOpen = false;
+  acPop.hidden = true;
+}
+
+function acMarkSel() {
+  Array.from(acPop.children).forEach((c, i) => c.classList.toggle('sel', i === acSel));
+}
+
+function acAccept(idx: number) {
+  const item = acItems[idx];
+  if (!item) return;
+  codeArea.setRangeText(item.label, acStart, codeArea.selectionStart, 'end');
+  codeArea.dispatchEvent(new Event('input'));
+  acHide();
+}
+
+function acRenderList() {
+  acPop.innerHTML = '';
+  acItems.forEach((s, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'ac-item' + (i === acSel ? ' sel' : '');
+    const kind = document.createElement('span');
+    kind.className = `ac-kind${s.kind === 'var' ? ' ac-var' : ''}`;
+    kind.textContent = s.kind === 'kw' ? '语法' : '变量';
+    const label = document.createElement('span');
+    label.className = 'ac-label';
+    label.textContent = s.label;
+    btn.append(kind, label);
+    if (s.detail) {
+      const d = document.createElement('span');
+      d.className = 'ac-detail';
+      d.textContent = s.detail;
+      btn.appendChild(d);
+    }
+    btn.addEventListener('pointerdown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => acAccept(i));
+    btn.addEventListener('pointerenter', () => { acSel = i; acMarkSel(); });
+    acPop.appendChild(btn);
+  });
+}
+
+function acUpdate() {
+  if (codeWrap.classList.contains('composing')) return acHide();
+  if (codeArea.selectionStart !== codeArea.selectionEnd) return acHide();
+  const res = getSuggestions(codeArea.value, codeArea.selectionStart);
+  if (!res) return acHide();
+  acItems = res.items;
+  acStart = res.start;
+  acSel = 0;
+  acOpen = true;
+  acRenderList();
+  acPop.hidden = false;
+  const cs = getComputedStyle(codeArea);
+  measureCtx.font = cs.font;
+  const charW = measureCtx.measureText('M').width;
+  const lh = parseFloat(cs.lineHeight);
+  const before = codeArea.value.slice(0, codeArea.selectionStart);
+  const line = (before.match(/\n/g) ?? []).length;
+  const col = before.length - before.lastIndexOf('\n') - 1;
+  const x = parseFloat(cs.paddingLeft) + col * charW - codeArea.scrollLeft;
+  const y = parseFloat(cs.paddingTop) + (line + 1) * lh - codeArea.scrollTop;
+  const w = acPop.offsetWidth;
+  const h = acPop.offsetHeight;
+  acPop.style.left = `${Math.max(4, Math.min(x, codeWrap.clientWidth - w - 4))}px`;
+  let top = y + 4;
+  if (top + h > codeWrap.clientHeight - 4) top = y - lh - h - 4;
+  acPop.style.top = `${Math.max(4, top)}px`;
+}
+
+codeArea.addEventListener('input', acUpdate);
+// 输入时 textarea 会自动滚动对齐光标，弹窗应跟随重定位而非关闭
+codeArea.addEventListener('scroll', () => { if (acOpen) acUpdate(); });
+codeArea.addEventListener('blur', acHide);
+codeArea.addEventListener('compositionstart', acHide);
+codeArea.addEventListener('compositionend', acUpdate);
 
 let titleTimer: ReturnType<typeof setTimeout> | null = null;
 titleInput.addEventListener('input', () => {
@@ -875,6 +979,7 @@ window.__graphNote = { store, canvas, mcp: mcpServer, ws: wsTransport, renderAct
 renderNoteList();
 const initial = store.active;
 titleInput.value = initial?.title ?? '';
+titleInput.disabled = !initial;
 codeArea.value = initial?.source ?? '';
 refreshHighlight();
 lastActiveId = store.activeId;

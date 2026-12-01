@@ -1,40 +1,48 @@
 import { type Note, type AppState, type LayoutMap, type McpSettings, uid } from './types';
-import { SEED_NOTES } from './templates';
 
 const KEY = 'graphnote.v1';
 const MCP_KEY = 'graphnote.mcp.v1';
+const SEED_CLEANED_KEY = 'graphnote.seedCleaned.v1';
+// 旧版预置默认笔记的标题，仅用于一次性清理存量 localStorage
+const LEGACY_SEED_TITLES = [
+  '🚀 产品发布流程',
+  '🔐 登录时序图',
+  '🧠 图形笔记能力导图',
+  '📅 迭代甘特图',
+  '🏗️ 系统架构',
+  '🌪️ 订单履约事件风暴',
+  '🛒 购物车事件建模',
+];
 
 type Listener = () => void;
 
-function seed(): AppState {
-  const now = Date.now();
-  const notes: Note[] = SEED_NOTES.map((s, i) => ({
-    id: uid() + i,
-    title: s.title,
-    source: s.source,
-    layout: {},
-    createdAt: now - (SEED_NOTES.length - i) * 86400000,
-    updatedAt: now - (SEED_NOTES.length - i) * 3600000,
-  }));
-  return { notes, activeId: notes[0]?.id ?? null };
+function emptyState(): AppState {
+  return { notes: [], activeId: null };
 }
 
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return seed();
+    if (!raw) {
+      localStorage.setItem(SEED_CLEANED_KEY, '1');
+      return emptyState();
+    }
     const parsed = JSON.parse(raw) as AppState;
-    if (!Array.isArray(parsed.notes)) return seed();
+    if (!Array.isArray(parsed.notes)) return emptyState();
     for (const n of parsed.notes) {
       if (typeof n.source !== 'string') n.source = '';
       if (!n.layout || typeof n.layout !== 'object') n.layout = {};
+    }
+    if (!localStorage.getItem(SEED_CLEANED_KEY)) {
+      parsed.notes = parsed.notes.filter((n) => !LEGACY_SEED_TITLES.includes(n.title));
+      localStorage.setItem(SEED_CLEANED_KEY, '1');
     }
     if (parsed.activeId && !parsed.notes.some((n) => n.id === parsed.activeId)) {
       parsed.activeId = parsed.notes[0]?.id ?? null;
     }
     return parsed;
   } catch {
-    return seed();
+    return emptyState();
   }
 }
 
