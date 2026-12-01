@@ -128,17 +128,17 @@ await waitSvg(page);
 ok('事件风暴类型徽章', (await page.textContent('#stType')).includes('事件风暴'));
 const esTheme = await page.evaluate(() => {
   const svg = document.querySelector('#canvasStage svg');
-  const style = svg?.querySelector('style')?.textContent ?? '';
+  const style = Array.from(svg?.querySelectorAll('style') ?? []).map((s) => s.textContent ?? '').join('\n');
   const node = svg?.querySelector('g.node[id*="-E1-"] rect');
   const cs = node ? getComputedStyle(node) : null;
-  return { hasShadowCss: style.includes('drop-shadow'), filter: cs?.filter ?? '', fill: cs?.fill ?? '', stroke: cs?.strokeWidth ?? '' };
+  return { hasXpCss: style.includes('/*gn-xp*/'), strokeColor: cs?.stroke ?? '', fill: cs?.fill ?? '', stroke: cs?.strokeWidth ?? '' };
 });
-ok('全局主题 CSS 注入 SVG', esTheme.hasShadowCss);
-ok('sticky 节点硬阴影生效', esTheme.filter.includes('drop-shadow'), esTheme.filter);
-ok('事件节点橙色填充', esTheme.fill === 'rgb(255, 159, 69)', esTheme.fill);
-ok('墨线描边加粗', parseFloat(esTheme.stroke) >= 2, esTheme.stroke);
+ok('全局主题 CSS 注入 SVG', esTheme.hasXpCss);
+ok('sticky 节点 Luna 蓝描边', esTheme.strokeColor === 'rgb(0, 60, 116)', esTheme.strokeColor);
+ok('事件节点琥珀填充', esTheme.fill === 'rgb(232, 163, 61)', esTheme.fill);
+ok('Luna 细描边', parseFloat(esTheme.stroke) >= 1, esTheme.stroke);
 const esExport = await page.evaluate(() => window.__graphNote.canvas.exportSVG());
-ok('导出 SVG 保留主题样式', !!esExport && esExport.includes('drop-shadow') && esExport.includes('stroke-width'));
+ok('导出 SVG 保留主题样式', !!esExport && esExport.includes('/*gn-xp*/') && esExport.includes('stroke-width'));
 const esBefore = parseTranslate(await nodeTransform(page, 'E1'));
 const esC = await nodeCenter(page, 'E1');
 ok('找到事件节点 E1', !!esC && !!esBefore);
@@ -183,7 +183,7 @@ const emAfter = await page.evaluate(() => ({
 ok('em-box 拖拽调整布局', emBefore.t !== emAfter.t, JSON.stringify({ emBefore, emAfter }));
 ok('关系连线随拖拽重路由', emBefore.d !== emAfter.d);
 const emExport = await page.evaluate(() => window.__graphNote.canvas.exportSVG());
-ok('eventmodeling 导出保留主题', emExport.includes('em-box') && emExport.includes('drop-shadow'));
+ok('eventmodeling 导出保留主题', emExport.includes('em-box') && emExport.includes('/*gn-xp*/'));
 await page.screenshot({ path: SHOTS + '10-eventmodeling.png' });
 const emDel = await tool(page, 'delete_note', { id: emCreated.data?.note?.id });
 ok('清理 eventmodeling 测试笔记', !emDel.isError);
@@ -200,7 +200,7 @@ const newThemes = await page.evaluate(async (tpls) => {
     host.innerHTML = sanitizeSVG(r.svg);
     const svg = host.querySelector('svg');
     const cs = (sel) => { const el = svg.querySelector(sel); return el ? getComputedStyle(el) : null; };
-    if (ty === 'wardley') out.wardley = { neo: r.svg.includes('/*gn-neo*/'), bg: cs('rect.wardley-background')?.fill, stroke: cs('g.wardley-node circle')?.strokeWidth };
+    if (ty === 'wardley') out.wardley = { xp: r.svg.includes('/*gn-xp*/'), bg: cs('rect.wardley-background')?.fill, stroke: cs('g.wardley-node circle')?.strokeWidth };
     if (ty === 'venn') out.venn = { label: cs('g.venn-circle text.label')?.fill };
     if (ty === 'swimlane') out.swimlane = { body: cs('rect.swimlane-body')?.fill, title: cs('rect.swimlane-title')?.fill };
     if (ty === 'usecase') out.usecase = { stroke: cs('ellipse.basic')?.strokeWidth, shadow: cs('ellipse.basic')?.filter ?? '' };
@@ -208,11 +208,11 @@ const newThemes = await page.evaluate(async (tpls) => {
   host.remove();
   return out;
 }, templates);
-ok('wardley 兜底主题注入', newThemes.wardley?.neo === true && newThemes.wardley?.bg === 'rgb(255, 253, 245)', JSON.stringify(newThemes.wardley));
-ok('wardley 节点墨线描边', parseFloat(newThemes.wardley?.stroke ?? '0') >= 2, newThemes.wardley?.stroke);
-ok('venn 标签墨色可读', newThemes.venn?.label === 'rgb(17, 17, 17)', newThemes.venn?.label);
-ok('泳道底色与标题带主题', newThemes.swimlane?.body === 'rgb(255, 253, 245)' && newThemes.swimlane?.title === 'rgb(255, 220, 88)', JSON.stringify(newThemes.swimlane));
-ok('用例椭圆描边加硬阴影', parseFloat(newThemes.usecase?.stroke ?? '0') >= 2 && newThemes.usecase?.shadow.includes('drop-shadow'), JSON.stringify(newThemes.usecase));
+ok('wardley 兜底主题注入', newThemes.wardley?.xp === true && newThemes.wardley?.bg === 'rgb(255, 255, 255)', JSON.stringify(newThemes.wardley));
+ok('wardley 节点 Luna 描边', parseFloat(newThemes.wardley?.stroke ?? '0') >= 1, newThemes.wardley?.stroke);
+ok('venn 标签墨色可读', newThemes.venn?.label === 'rgb(0, 0, 0)', newThemes.venn?.label);
+ok('泳道底色与标题带主题', newThemes.swimlane?.body === 'rgb(255, 255, 255)' && newThemes.swimlane?.title === 'rgb(193, 210, 238)', JSON.stringify(newThemes.swimlane));
+ok('用例椭圆 Luna 描边无硬阴影', parseFloat(newThemes.usecase?.stroke ?? '0') >= 1 && newThemes.usecase?.shadow === 'none', JSON.stringify(newThemes.usecase));
 
 /* ---------- 3. 搜索 / 新建 / 编辑 ---------- */
 section('3. 搜索 / 新建 / 编辑');
@@ -279,7 +279,7 @@ const ime = await page.evaluate(() => {
   ta.dispatchEvent(new CompositionEvent('compositionend'));
   return { during, after: getComputedStyle(ta).color };
 });
-ok('IME 组合期间显示原文', ime.during === 'rgb(17, 17, 17)' && ime.after === 'rgba(0, 0, 0, 0)', JSON.stringify(ime));
+ok('IME 组合期间显示原文', ime.during === 'rgb(0, 0, 0)' && ime.after === 'rgba(0, 0, 0, 0)', JSON.stringify(ime));
 await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  bad [[[');
 await sleep(700);
 ok('错误行高亮标记', await page.evaluate(() => {

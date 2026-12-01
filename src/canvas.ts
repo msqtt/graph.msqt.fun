@@ -281,7 +281,7 @@ export class Canvas {
       const h = parseFloat(fo.getAttribute('height') || '0');
       const div = fo.querySelector('div');
       const style = div?.getAttribute('style') || '';
-      const color = /(?:^|;)\s*color\s*:\s*([^;]+)/.exec(style)?.[1]?.trim() || '#111111';
+      const color = /(?:^|;)\s*color\s*:\s*([^;]+)/.exec(style)?.[1]?.trim() || '#000000';
       const fs = parseFloat(/font-size\s*:\s*([\d.]+)/.exec(style)?.[1] || '16');
       const bold = /font-weight\s*:\s*(bold|[6-9]00)/.test(style);
       const lines = (div?.innerHTML ?? fo.textContent ?? '').split(/<br\s*\/?>/i).map(decode);

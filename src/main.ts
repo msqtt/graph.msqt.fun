@@ -1,3 +1,4 @@
+import 'xp.css/dist/XP.css';
 import './style.css';
 import { store, loadMcpSettings, saveMcpSettings } from './store';
 import { renderSource } from './render';
@@ -11,14 +12,14 @@ import { installWindowHandle, installPostMessage, WsTransport, type WsStatus } f
 /* ================= 图标 ================= */
 const I = {
   plus: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
-  search: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#111" stroke-width="2.2"/><path d="M9.5 9.5L13 13" stroke="#111" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  search: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#003c74" stroke-width="2"/><path d="M9.5 9.5L13 13" stroke="#003c74" stroke-width="2" stroke-linecap="round"/></svg>',
   download: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M3.5 6L7 9.5 10.5 6M1.5 12.5h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   bot: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="2" y="4" width="11" height="8" rx="2" stroke="currentColor" stroke-width="2"/><circle cx="5.6" cy="8" r="1.2" fill="currentColor"/><circle cx="9.4" cy="8" r="1.2" fill="currentColor"/><path d="M7.5 4V1.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   menu: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   undo: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M4 2L1.5 4.5 4 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.5 4.5H8a3.5 3.5 0 010 7H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   reset: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M11.5 6.5a5 5 0 11-1.7-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11.8 1v2.8H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   copy: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="4" y="4" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M9 4V2.5A1.5 1.5 0 007.5 1h-5A1.5 1.5 0 001 2.5v5A1.5 1.5 0 002.5 9H4" stroke="currentColor" stroke-width="1.8"/></svg>',
-  logo: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="8" cy="8" r="4.4" fill="#ff6bb5" stroke="#111" stroke-width="2.2"/><rect x="13" y="13" width="8.5" height="8" rx="2" fill="#5ca8ff" stroke="#111" stroke-width="2.2"/><path d="M11 11l3.5 3.5" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  logo: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="8" cy="8" r="4.4" fill="#a6caf0" stroke="#003c74" stroke-width="2"/><rect x="13" y="13" width="8.5" height="8" rx="2" fill="#316ac5" stroke="#003c74" stroke-width="2"/><path d="M11 11l3.5 3.5" stroke="#003c74" stroke-width="2.4" stroke-linecap="round"/></svg>',
   chevUp: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 8.5L6.5 4.5l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   chevDown: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 4.5l4 4 4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   chevLeft: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M8.5 2.5L4.5 6.5l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -29,50 +30,61 @@ const I = {
 const app = document.getElementById('app')!;
 app.innerHTML = `
   <header class="topbar">
-    <button class="btn btn-icon mobile-only" id="menuBtn" title="笔记列表">${I.menu}</button>
-    <div class="logo">
-      <span class="logo-mark">${I.logo}</span>
-      <span class="logo-text">图记</span>
-      <span class="logo-sub">GraphNote</span>
-    </div>
-    <div class="title-wrap">
-      <input class="note-title-input" id="titleInput" placeholder="笔记标题…" maxlength="80" />
-    </div>
-    <div class="topbar-actions">
-      <button class="btn btn-main" id="newBtn">${I.plus}<span class="desktop-only">新建笔记</span></button>
-      <div class="menu-wrap">
-        <button class="btn btn-blue" id="exportBtn">${I.download}<span class="desktop-only">导出</span></button>
-        <div class="menu-pop" id="exportMenu" hidden>
-          <button data-act="svg">🧾 导出 SVG</button>
-          <button data-act="png">🖼️ 导出 PNG</button>
-          <button data-act="copy">${I.copy} 复制源码</button>
-        </div>
+    <div class="title-bar">
+      <div class="logo">
+        <span class="logo-mark">${I.logo}</span>
+        <span class="logo-text">图记</span>
+        <span class="logo-sub">GraphNote — Mermaid 图形笔记</span>
       </div>
-      <button class="btn btn-pink" id="mcpBtn">${I.bot}<span class="desktop-only">AI 接入</span></button>
-      <button class="btn btn-icon bar-toggle desktop-only" id="topbarToggle" title="收起顶栏">${I.chevUp}</button>
+      <div class="title-bar-controls">
+        <button class="bar-toggle desktop-only" id="topbarToggle" aria-label="Minimize" title="收起顶栏"></button>
+      </div>
+    </div>
+    <div class="toolbar-row">
+      <button class="btn btn-icon mobile-only" id="menuBtn" title="笔记列表">${I.menu}</button>
+      <div class="title-wrap">
+        <input type="text" class="note-title-input" id="titleInput" placeholder="笔记标题…" maxlength="80" />
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-main" id="newBtn">${I.plus}<span class="desktop-only">新建笔记</span></button>
+        <div class="menu-wrap">
+          <button class="btn" id="exportBtn">${I.download}<span class="desktop-only">导出</span></button>
+          <div class="menu-pop" id="exportMenu" hidden>
+            <button data-act="svg">🧾 导出 SVG</button>
+            <button data-act="png">🖼️ 导出 PNG</button>
+            <button data-act="copy">${I.copy} 复制源码</button>
+          </div>
+        </div>
+        <button class="btn" id="mcpBtn">${I.bot}<span class="desktop-only">AI 接入</span></button>
+      </div>
     </div>
   </header>
   <div class="main" id="mainRow">
     <div class="sidebar-scrim" id="sidebarScrim"></div>
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-head">
+        <div class="sidebar-group-title">📁 笔记任务</div>
         <div class="sidebar-head-row">
-          <button class="btn btn-green" id="newBtn2" style="flex:1;justify-content:center">${I.plus} 新建图形笔记</button>
+          <button class="btn btn-main" id="newBtn2" style="flex:1;justify-content:center">${I.plus} 新建图形笔记</button>
           <button class="btn btn-icon bar-toggle desktop-only" id="sidebarToggle" title="收起侧栏">${I.chevLeft}</button>
         </div>
-        <div class="search-wrap">${I.search}<input class="search-input" id="searchInput" placeholder="搜索标题或源码…" /></div>
+        <div class="search-wrap">${I.search}<input type="text" class="search-input" id="searchInput" placeholder="搜索标题或源码…" /></div>
       </div>
       <div class="note-list" id="noteList"></div>
       <div class="sidebar-foot"><span id="noteCount">0 条笔记</span><span>本地存储</span></div>
     </aside>
     <div class="workspace" id="workspace" data-mobile-view="canvas">
       <section class="editor-pane">
-        <div class="editor-head">
-          <span class="editor-head-label">MERMAID</span>
+        <div class="editor-head title-bar">
+          <div class="title-bar-text">Mermaid 源码</div>
+          <div class="title-bar-controls">
+            <button class="bar-toggle desktop-only" id="editorToggle" aria-label="Minimize" title="收起代码区"></button>
+          </div>
+        </div>
+        <div class="editor-toolbar">
           <button class="btn btn-sm tpl-btn" id="templateBtn" title="插入模板（可搜索）">${I.grid} 插入模板</button>
           <span style="flex:1"></span>
           <button class="btn btn-sm btn-main" id="renderBtn" title="Ctrl+Enter">渲染</button>
-          <button class="btn btn-sm btn-icon bar-toggle desktop-only" id="editorToggle" title="收起代码区">${I.chevLeft}</button>
         </div>
         <div class="editor-body">
           <div class="code-wrap" id="codeWrap">
@@ -98,28 +110,31 @@ app.innerHTML = `
           </div>
         </div>
         <div class="canvas-empty" id="canvasEmpty">
-          <div class="canvas-empty-card">
-            <h3>画布空空如也</h3>
-            <p>新建一条笔记，或在左侧编写 Mermaid 源码。支持流程图、时序图、思维导图等全部图表类型。</p>
+          <div class="canvas-empty-card window">
+            <div class="title-bar"><div class="title-bar-text">提示</div></div>
+            <div class="window-body">
+              <h3>画布空空如也</h3>
+              <p>新建一条笔记，或在左侧编写 Mermaid 源码。支持流程图、时序图、思维导图等全部图表类型。</p>
+            </div>
           </div>
         </div>
         <div class="canvas-hint" id="canvasHint">✋ 拖拽节点调整布局 · 滚轮缩放 · 空白处拖动平移</div>
         <button class="reveal-tab reveal-editor" id="editorReveal" title="展开代码区">代码</button>
       </section>
-      <div class="mobile-tabs" id="mobileTabs">
-        <button data-view="code">代码</button>
-        <button data-view="canvas" class="on">画布</button>
-      </div>
+      <menu class="mobile-tabs" id="mobileTabs" role="tablist">
+        <button data-view="code" role="tab" aria-selected="false">代码</button>
+        <button data-view="canvas" role="tab" aria-selected="true" class="on">画布</button>
+      </menu>
     </div>
   </div>
-  <footer class="statusbar">
-    <span class="status-item" id="stType"><span class="badge badge-other">未知</span></span>
-    <span class="status-item status-hide-sm" id="stNodes">节点 0</span>
-    <span class="status-item status-hide-sm" id="stOffsets">偏移 0</span>
-    <span class="status-item status-hide-sm" id="stRender">—</span>
+  <footer class="statusbar status-bar">
+    <span class="status-item status-bar-field" id="stType"><span class="badge badge-other">未知</span></span>
+    <span class="status-item status-bar-field status-hide-sm" id="stNodes">节点 0</span>
+    <span class="status-item status-bar-field status-hide-sm" id="stOffsets">偏移 0</span>
+    <span class="status-item status-bar-field status-hide-sm" id="stRender">—</span>
     <span class="status-spacer"></span>
-    <span class="status-item status-mcp" id="stMcp" title="点击查看 AI 接入"><span class="dot" style="background:#ffb020"></span>MCP 待命</span>
-    <button class="status-toggle desktop-only" id="statusToggle" title="收起状态栏">${I.chevDown}</button>
+    <span class="status-item status-bar-field status-mcp" id="stMcp" title="点击查看 AI 接入"><span class="dot" style="background:#e8a33d"></span>MCP 待命</span>
+    <button class="btn status-toggle desktop-only" id="statusToggle" title="收起状态栏">${I.chevDown}</button>
   </footer>
   <button class="reveal-tab reveal-top" id="topbarReveal" title="展开顶栏">${I.chevDown}<span>顶栏</span></button>
   <button class="reveal-tab reveal-side" id="sidebarReveal" title="展开笔记列表">笔记列表</button>
@@ -170,9 +185,12 @@ function openDialog(title: string, build: (body: HTMLElement) => void): { close:
   const scrim = document.createElement('div');
   scrim.className = 'dialog-scrim';
   scrim.innerHTML = `
-    <div class="dialog" role="dialog" aria-modal="true">
-      <div class="dialog-head"><h2></h2><button class="dialog-close" title="关闭">✕</button></div>
-      <div class="dialog-body"></div>
+    <div class="dialog window" role="dialog" aria-modal="true">
+      <div class="dialog-head title-bar">
+        <div class="title-bar-text"><h2></h2></div>
+        <div class="title-bar-controls"><button class="dialog-close" aria-label="Close" title="关闭"></button></div>
+      </div>
+      <div class="dialog-body window-body"></div>
     </div>`;
   scrim.querySelector('h2')!.textContent = title;
   const body = scrim.querySelector('.dialog-body') as HTMLElement;
@@ -252,11 +270,11 @@ function updateStatus() {
   const dot = stMcp.querySelector('.dot') as HTMLElement;
   if (wsStatus === 'on') {
     stMcp.classList.add('on');
-    dot.style.background = '#111';
+    dot.style.background = '#3c9a3c';
     stMcp.lastChild!.textContent = 'MCP 已接入';
   } else {
     stMcp.classList.remove('on');
-    dot.style.background = wsStatus === 'connecting' ? '#5ca8ff' : wsStatus === 'error' ? '#ff5c5c' : '#ffb020';
+    dot.style.background = wsStatus === 'connecting' ? '#316ac5' : wsStatus === 'error' ? '#d84b2a' : '#e8a33d';
     stMcp.lastChild!.textContent = wsStatus === 'connecting' ? 'MCP 连接中' : wsStatus === 'error' ? 'MCP 重连中' : 'MCP 待命';
   }
 }
@@ -415,7 +433,7 @@ titleInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') titleInpu
 function buildTemplatePicker(body: HTMLElement, mode: 'insert' | 'create') {
   body.innerHTML = `
     <div class="tpl-picker">
-      <div class="tpl-search-wrap">${I.search}<input class="tpl-search" id="tplSearch" placeholder="搜索模板：中文 / English / 类型…" autocomplete="off" /></div>
+      <div class="tpl-search-wrap">${I.search}<input type="text" class="tpl-search" id="tplSearch" placeholder="搜索模板：中文 / English / 类型…" autocomplete="off" /></div>
       <div class="tpl-meta"><span id="tplCount"></span><span class="tpl-keys">↑↓ 选择 · Enter 确认 · Esc 关闭</span></div>
       <div class="template-grid" id="tplGrid"></div>
       <div class="tpl-empty" id="tplEmpty" hidden>没有匹配的模板，换个关键词试试 🔍</div>
@@ -440,7 +458,7 @@ function buildTemplatePicker(body: HTMLElement, mode: 'insert' | 'create') {
   if (mode === 'create') {
     const blank = document.createElement('button');
     blank.className = 'template-card';
-    blank.innerHTML = `<span class="t-icon" style="background:var(--paper-deep)">✎</span><span class="t-name">空白笔记</span><span class="t-en">Blank</span><span class="t-desc">从零开始编写</span>`;
+    blank.innerHTML = `<span class="t-icon" style="background:var(--face)">✎</span><span class="t-name">空白笔记</span><span class="t-en">Blank</span><span class="t-desc">从零开始编写</span>`;
     addCard('空白笔记 blank empty 从零开始', blank, () => {
       store.create('未命名笔记', 'flowchart TD\n  A[开始] --> B[结束]');
       activeDialog?.close();
@@ -667,7 +685,10 @@ $('mobileTabs').addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   if (!btn) return;
   workspace.dataset.mobileView = btn.dataset.view;
-  for (const b of Array.from($('mobileTabs').children)) b.classList.toggle('on', b === btn);
+  for (const b of Array.from($('mobileTabs').children)) {
+    b.classList.toggle('on', b === btn);
+    b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+  }
   if (btn.dataset.view === 'canvas') setTimeout(() => canvas.fit(), 30);
 });
 
@@ -746,12 +767,13 @@ function openMcpDialog() {
 }<button class="btn btn-sm btn-main copy-btn">复制</button></div>
         <p style="margin-top:8px">3. 下方填入桥接地址并连接：</p>
         <div class="mcp-row">
-          <input class="input" id="mcpUrl" />
-          <button class="btn btn-green" id="mcpConnectBtn">连接</button>
+          <input type="text" class="input" id="mcpUrl" />
+          <button class="btn btn-main" id="mcpConnectBtn">连接</button>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13px;font-weight:700;cursor:pointer">
-          <input type="checkbox" id="mcpAuto" style="width:16px;height:16px;accent-color:#111" /> 打开页面时自动连接
-        </label>
+        <div class="mcp-check">
+          <input type="checkbox" id="mcpAuto" />
+          <label for="mcpAuto">打开页面时自动连接</label>
+        </div>
       </div>
       <div class="mcp-section">
         <h3>② 页面内 headless 调用（自动化 / 测试）</h3>

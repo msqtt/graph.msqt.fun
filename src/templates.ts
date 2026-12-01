@@ -57,19 +57,19 @@ flowchart TB
     L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5 ~~~ L6 ~~~ L7 ~~~ L8
   end
   E4 ~~~ L1
-  classDef event fill:#ff9f45,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef command fill:#5ca8ff,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef policy fill:#b79cff,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef aggregate fill:#ffdc58,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef readmodel fill:#7ce577,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef hotspot fill:#ff6bb5,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef external fill:#d9d2c0,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  classDef actor fill:#fff3bf,stroke:#111,stroke-width:3px,color:#111,font-size:14px
-  style 下单域 fill:#fffdf5,stroke:#111,stroke-width:2px
-  style 支付域 fill:#fffdf5,stroke:#111,stroke-width:2px
-  style 履约域 fill:#fffdf5,stroke:#111,stroke-width:2px
-  style 售后域 fill:#fffdf5,stroke:#111,stroke-width:2px
-  style 图例 fill:#f5ead0,stroke:#111,stroke-width:2px`;
+  classDef event fill:#e8a33d,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef command fill:#a6caf0,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef policy fill:#c1d2ee,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef aggregate fill:#f5d7a1,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef readmodel fill:#b5dcb5,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef hotspot fill:#e8c6d8,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef external fill:#ece9d8,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  classDef actor fill:#ffffe1,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
+  style 下单域 fill:#ffffff,stroke:#003c74,stroke-width:1px
+  style 支付域 fill:#ffffff,stroke:#003c74,stroke-width:1px
+  style 履约域 fill:#ffffff,stroke:#003c74,stroke-width:1px
+  style 售后域 fill:#ffffff,stroke:#003c74,stroke-width:1px
+  style 图例 fill:#f4f3ee,stroke:#003c74,stroke-width:1px`;
 
 export const TEMPLATES: Template[] = [
   {
@@ -128,7 +128,7 @@ export const TEMPLATES: Template[] = [
   已取消 --> [*]`,
   },
   {
-    type: 'er', name: 'ER 图', en: 'ER Diagram', desc: '实体关系', icon: '⚏', color: '#8ee3e0',
+    type: 'er', name: 'ER 图', en: 'ER Diagram', desc: '实体关系', icon: '⚏', color: '#b5d8d8',
     source: `erDiagram
   USER ||--o{ ORDER : "下单"
   ORDER ||--|{ LINE_ITEM : "包含"
@@ -200,7 +200,7 @@ export const TEMPLATES: Template[] = [
   2026 Q4 : 增长 : 生态建设`,
   },
   {
-    type: 'gitGraph', name: 'Git 图', en: 'GitGraph', desc: '分支提交历史', icon: '⎇', color: '#ffd6a5',
+    type: 'gitGraph', name: 'Git 图', en: 'GitGraph', desc: '分支提交历史', icon: '⎇', color: '#e6d8b8',
     source: `gitGraph
   commit id: "init"
   branch dev
@@ -267,7 +267,7 @@ Savings,Emergency,1000`,
   b --> d`,
   },
   {
-    type: 'packet', name: '报文图', en: 'Packet', desc: '协议位字段', icon: '▤', color: '#8ee3e0',
+    type: 'packet', name: '报文图', en: 'Packet', desc: '协议位字段', icon: '▤', color: '#b5d8d8',
     source: `packet-beta
   0-15: "源端口"
   16-31: "目的端口"
@@ -368,9 +368,9 @@ Draw ..> : include Export`,
   set C["工程"]
   union A,B
   union B,C
-  style A fill:#ffdc58,stroke:#111
-  style B fill:#ff6bb5,stroke:#111
-  style C fill:#5ca8ff,stroke:#111`,
+  style A fill:#f5d7a1,stroke:#003c74
+  style B fill:#e8c6d8,stroke:#003c74
+  style C fill:#a6caf0,stroke:#003c74`,
   },
   {
     type: 'ishikawa', name: '鱼骨图', en: 'Ishikawa', desc: '因果分析（石川图）', icon: '🐟', color: 'var(--orange)',
@@ -412,7 +412,7 @@ evolve LayoutEngine 0.7`,
     "线上故障"`,
   },
   {
-    type: 'treeView', name: '树状目录', en: 'TreeView', desc: '文件目录结构', icon: '🗂', color: '#ffd6a5',
+    type: 'treeView', name: '树状目录', en: 'TreeView', desc: '文件目录结构', icon: '🗂', color: '#e6d8b8',
     source: `treeView-beta
   "graph.msqt.fun"
     "src"
@@ -433,7 +433,7 @@ evolve LayoutEngine 0.7`,
   t2 --> fin([结束])`,
   },
   {
-    type: 'railroad', name: '铁路图', en: 'Railroad', desc: '语法铁路图', icon: '🛤', color: '#8ee3e0',
+    type: 'railroad', name: '铁路图', en: 'Railroad', desc: '语法铁路图', icon: '🛤', color: '#b5d8d8',
     source: `railroad-beta
 diagram = sequence(terminal("flowchart"), choice(terminal("TD"), terminal("LR")), nonterminal("statements"));`,
   },
@@ -457,10 +457,10 @@ export const SEED_NOTES: Array<{ title: string; source: string }> = [
   end
   Prod --> Monitor[监控告警]
   Monitor --> Done([完成])
-  style Start fill:#7ce577,stroke:#111,stroke-width:3px
-  style Done fill:#7ce577,stroke:#111,stroke-width:3px
-  style Prod fill:#ffdc58,stroke:#111,stroke-width:3px
-  style Fix fill:#ff5c5c,stroke:#111,stroke-width:3px,color:#fff`,
+  style Start fill:#b5dcb5,stroke:#003c74,stroke-width:1.5px
+  style Done fill:#b5dcb5,stroke:#003c74,stroke-width:1.5px
+  style Prod fill:#f5d7a1,stroke:#003c74,stroke-width:1.5px
+  style Fix fill:#d84b2a,stroke:#003c74,stroke-width:1.5px,color:#fff`,
   },
   {
     title: '🔐 登录时序图',

@@ -14,6 +14,9 @@ importers:
       ws:
         specifier: ^8.18.0
         version: 8.23.0
+      xp.css:
+        specifier: ^0.2.6
+        version: 0.2.6
     devDependencies:
       typescript:
         specifier: ^5.6.0
@@ -830,6 +833,9 @@ packages:
       utf-8-validate:
         optional: true
 
+  xp.css@0.2.6:
+    resolution: {integrity: sha512-v0qUB4wOvyXIMLNid5bIpm+0n5aL4i8wE5dqJH8LNVxE04PxUUxjwf2rNzengegUIK03XC4vbfLVCPAfMLtuqA==}
+
 snapshots:
 
   '@antfu/install-pkg@2.1.0':
@@ -1552,3 +1558,5 @@ snapshots:
       fsevents: 2.3.3
 
   ws@8.23.0: {}
+
+  xp.css@0.2.6: {}

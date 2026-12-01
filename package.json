@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "mermaid": "^12.4.0",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "xp.css": "^0.2.6"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
