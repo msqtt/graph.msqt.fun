@@ -41,3 +41,9 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: 断言线上 CSP 经响应头交付且含 frame-ancestors
+        run: |
+          headers=$(curl -sI https://graph.msqt.fun/)
+          echo "$headers" | grep -qi '^content-security-policy:.*frame-ancestors' || { echo '缺少含 frame-ancestors 的 CSP 响应头'; exit 1; }
+          echo "$headers" | grep -qi '^x-frame-options: DENY' || { echo '缺少 X-Frame-Options: DENY'; exit 1; }
+          echo "$headers" | grep -i '^content-security-policy:' | grep -o 'script-src[^;]*' | grep -q 'unsafe-inline' && { echo 'CSP 响应头 script-src 含 unsafe-inline'; exit 1; } || true
