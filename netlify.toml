@@ -15,8 +15,8 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    # unsafe-inline：mermaid 内嵌 SVG 样式与 Netlify 注入脚本所需；ws/wss：MCP WebSocket 桥接所需
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-src https:; connect-src 'self' ws: wss:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; form-action 'self'; object-src 'none'"
+    # script-src 仅同源：构建产物无内联脚本；mermaid 内嵌 SVG 样式由 style-src 覆盖；ws/wss：MCP WebSocket 桥接所需
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; worker-src 'self' blob:; frame-src https:; connect-src 'self' ws: wss:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; form-action 'self'; object-src 'none'"
     Referrer-Policy = "no-referrer"
     X-Content-Type-Options = "nosniff"
 

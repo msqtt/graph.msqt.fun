@@ -19,6 +19,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: CSP 断言：script-src 禁止 unsafe-inline
+        run: node scripts/assert-csp.mjs
       - run: node scripts/netlify-deploy.mjs dist
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
