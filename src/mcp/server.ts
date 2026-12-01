@@ -239,7 +239,7 @@ export class McpServer {
           activeNoteId: store.activeId,
           noteCount: store.notes.length,
           mermaidVersion: '12.x',
-          app: 'GraphNote 图记',
+          app: 'GraphNote 图',
         }),
       },
     ];
@@ -266,7 +266,7 @@ export class McpServer {
           return this.rpcResult(id, {
             protocolVersion: clientVersion === '2024-11-05' ? clientVersion : PROTOCOL_VERSION,
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: 'graphnote-mcp', title: '图记 GraphNote', version: '1.0.0' },
+            serverInfo: { name: 'graphnote-mcp', title: '图 GraphNote', version: '1.0.0' },
             instructions: '纯前端 Mermaid 图形笔记。用 create_note/update_note 绘图，set_layout 调整节点布局，export_svg 导出。',
           });
         }

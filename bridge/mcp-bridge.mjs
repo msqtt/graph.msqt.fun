@@ -6,7 +6,7 @@
  *   node bridge/mcp-bridge.mjs [--port 8790]
  *
  * AI 客户端（Claude Desktop / Cursor / Cline 等）以 stdio 方式启动本脚本；
- * 浏览器中的图记应用作为 WebSocket 客户端连接 ws://127.0.0.1:<port>。
+ * 浏览器中的图应用作为 WebSocket 客户端连接 ws://127.0.0.1:<port>。
  * 本脚本只做透明转发，MCP 服务逻辑完全运行在浏览器前端（headless）。
  */
 import { createServer } from 'node:http';
@@ -62,7 +62,7 @@ rl.on('line', (line) => {
       id: msg.id,
       error: {
         code: -32000,
-        message: '图记浏览器端未连接。请打开应用并在「AI 接入」中连接 ws://127.0.0.1:' + PORT,
+        message: '图浏览器端未连接。请打开应用并在「AI 接入」中连接 ws://127.0.0.1:' + PORT,
       },
     };
     process.stdout.write(JSON.stringify(err) + '\n');

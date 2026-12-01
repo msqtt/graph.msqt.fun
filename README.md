@@ -1,4 +1,4 @@
-# 图记 GraphNote
+# 图 GraphNote
 
 纯前端 Mermaid 图形笔记。neobrutalism 视觉（奶油纸底 + 粗黑边 + 硬阴影 + 高饱和色块），
 mermaid 12 全语法渲染，自动布局之上可手动拖拽调整，内置 headless MCP 服务供 AI 接入绘图。
@@ -19,10 +19,7 @@ pnpm test:e2e   # Playwright 浏览器端到端测试（需先 pnpm dev）
 - **全语法画图**：flowchart、sequence、class、state、er、journey、gantt、pie、quadrant、
   xyChart、sankey、radar、mindmap、timeline、gitGraph、C4、architecture、packet、kanban、
   block、requirement、treemap 等 mermaid 12 全部内置图型（zenuml 不在 mermaid 12 官方 bundle 内），23 套一键模板。
-- **事件风暴**：mermaid 无原生事件风暴图型，约定 `%% graphnote:eventstorming` 标记的 flowchart sticky 板
-  （事件 / 命令 / 策略 / 聚合 / 读模型 / 热点 / 外部系统 / 角色八色便利贴），模板一键插入，
-  打开时以可读缩放顶部锚定，整板可平移缩放查看。
-- **全图型新粗野主义默认风格**：所有图型内部默认即墨线描边 + 硬阴影 + 调色板填充 + 加粗标签
+- **全图型 XP Luna 默认风格**：所有图型内部默认即 Luna 蓝描边 + ecru/粉彩填充 + Tahoma 字体
   （themeCSS 内嵌进每张 SVG，导出 SVG/PNG 同样保留），无需手写 classDef。
 - **手动布局**：拖拽节点 / 子图整体 / 时序图参与者，连线自动重路由；偏移相对自动布局持久化，
   刷新不丢；支持撤销（Ctrl+Z）、一键重置、适应画布、滚轮缩放、空白平移。
@@ -77,9 +74,9 @@ MCP 服务完全运行在页面内（headless，JSON-RPC 2.0，protocol 2025-06-
 
 ## 测试
 
-`e2e/test.mjs` 覆盖 16 组场景（启动空状态与自建夹具、23 种语法渲染与 SVG 消毒、事件风暴与全局主题、搜索新建编辑、
-代码高亮、拖拽 / 撤销 / 重置 / 持久化、子图与时序参与者拖拽、MCP headless / postMessage / stdio 桥接全链路、
-SVG/PNG 导出、删除撤销、重命名、缩放、移动端、MCP 对话框、控制台零报错），95 项断言，截图存于 `e2e/shots/`。
+`e2e/test.mjs` 覆盖多组场景（启动空状态与自建夹具、全部模板语法渲染与 SVG 消毒、eventmodeling 与全局 XP 主题、搜索新建编辑、
+代码高亮、行号与补全、拖拽 / 撤销 / 重置 / 持久化、子图与时序参与者拖拽、MCP headless / postMessage / stdio 桥接全链路、
+SVG/PNG 导出、删除撤销、重命名、缩放、移动端、MCP 对话框、控制台零报错），截图存于 `e2e/shots/`。
 
 ## 技术栈
 

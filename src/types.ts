@@ -28,15 +28,13 @@ export const DIAGRAM_TYPES = [
   'flowchart', 'sequence', 'class', 'state', 'er', 'gantt', 'pie', 'journey',
   'mindmap', 'timeline', 'gitGraph', 'quadrant', 'requirement', 'sankey',
   'xychart', 'block', 'packet', 'architecture', 'radar', 'treemap', 'kanban',
-  'c4', 'eventmodeling', 'eventstorming', 'venn', 'ishikawa', 'wardley',
+  'c4', 'eventmodeling', 'venn', 'ishikawa', 'wardley',
   'cynefin', 'treeView', 'usecase', 'swimlane', 'agentflow', 'railroad', 'unknown',
 ] as const;
 
 export type DiagramType = (typeof DIAGRAM_TYPES)[number];
 
 export function detectType(source: string): DiagramType {
-  // 事件风暴：mermaid 无原生图型，约定以 %% graphnote:eventstorming 标记的 flowchart sticky 板
-  if (/(^|\n)%%\s*graphnote:eventstorming/.test(source)) return 'eventstorming';
   const s = source.replace(/^\s*(%%[^\n]*\n\s*)*/, '').trimStart();
   const first = s.split(/[\s\n]/, 1)[0]?.toLowerCase() ?? '';
   const map: Array<[RegExp, DiagramType]> = [
@@ -101,7 +99,6 @@ export const TYPE_LABELS: Record<string, string> = {
   kanban: '看板',
   c4: 'C4 图',
   eventmodeling: '事件建模',
-  eventstorming: '事件风暴',
   venn: '韦恩图',
   ishikawa: '鱼骨图',
   wardley: '沃德利图',
@@ -117,7 +114,7 @@ export const TYPE_LABELS: Record<string, string> = {
 export function badgeClass(t: string): string {
   const known = [
     'flowchart', 'sequence', 'class', 'state', 'mindmap', 'gantt', 'timeline', 'pie',
-    'quadrant', 'radar', 'treemap', 'er', 'eventstorming', 'eventmodeling', 'venn',
+    'quadrant', 'radar', 'treemap', 'er', 'eventmodeling', 'venn',
     'ishikawa', 'wardley', 'cynefin', 'treeView', 'usecase', 'swimlane', 'agentflow', 'railroad',
   ];
   if (known.includes(t)) return `badge-${t}`;

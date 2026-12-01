@@ -1,5 +1,5 @@
 /* ============================================================
-   图记 GraphNote — Windows XP Luna 设计系统（xp.css）
+   图 GraphNote — Windows XP Luna 设计系统（xp.css）
    基础组件样式来自 xp.css/dist/XP.css（按钮/输入/滚动条/标题栏/复选框），
    本文件负责布局骨架与 Luna 视觉语言：_ecru 面板 + 蓝标题栏 + 选中蓝_
    ============================================================ */
@@ -314,7 +314,6 @@ input.search-input {
 .badge-gantt, .badge-timeline { background: #f0c9a0; }
 .badge-pie, .badge-quadrant, .badge-radar, .badge-treemap { background: #e8c6d8; }
 .badge-er { background: #b5d8d8; }
-.badge-eventstorming { background: #f0c9a0; }
 .badge-eventmodeling { background: var(--sel-light); }
 .badge-venn, .badge-cynefin { background: #e8c6d8; }
 .badge-ishikawa { background: #f0c9a0; }

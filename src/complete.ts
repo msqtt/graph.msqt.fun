@@ -23,7 +23,6 @@ const SYNTAX: Record<string, string[]> = {
   gantt: ['title', 'dateFormat', 'axisFormat', 'section', 'tickInterval', 'excludes', 'weekend', 'todayMarker', 'done', 'active', 'crit', 'after'],
   journey: ['title', 'section'],
   architecture: ['group', 'service', 'junction', 'in'],
-  eventstorming: ['subgraph', 'end', 'style', 'classDef', 'direction'],
   eventmodeling: ['tf', 'rf', 'ui', 'cmd', 'evt', 'pcr', 'rmo', 'data', 'set', 'union'],
   gitGraph: ['commit', 'branch', 'checkout', 'merge', 'cherry-pick', 'id', 'tag', 'type'],
   er: ['title'],
@@ -62,7 +61,7 @@ function extractVars(source: string, type: string): Suggestion[] {
     if (type === 'architecture') {
       for (const m of line.matchAll(new RegExp(`(?:service|group|junction)\\s+(${ID})`, 'g'))) add(m[1]);
     }
-    if (type === 'flowchart' || type === 'eventstorming' || type === 'unknown') {
+    if (type === 'flowchart' || type === 'unknown') {
       for (const m of line.matchAll(new RegExp(`(${ID})\\s*[\\[({]([^\\]\\)}]*)`, 'g'))) {
         add(m[1], m[2].replace(/["[\]{}()]/g, '').trim() || undefined);
       }

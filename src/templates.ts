@@ -21,64 +21,10 @@ tf 06 cmd ChangeInventory
 tf 07 evt Cart.InventoryChanged
 tf 08 rmo CartView ->> 03 ->> 07`;
 
-/** 事件风暴 sticky 板（mermaid 无原生图型，以标记注释 + flowchart 承载，配色遵循 EventStorming 惯例） */
-export const EVENT_STORMING_SOURCE = `%% graphnote:eventstorming
-flowchart TB
-  U1[买家]:::actor --> C1[提交订单]:::command
-  subgraph 下单域
-    C1 --> E1[订单已创建]:::event
-    E1 --> P1[库存预留策略]:::policy
-    E1 -.-> H1[? 超卖风险]:::hotspot
-  end
-  subgraph 支付域
-    P1 --> C2[发起支付]:::command
-    C2 --> E2[支付已完成]:::event
-    C2 -.-> A1[订单聚合]:::aggregate
-  end
-  subgraph 履约域
-    E2 --> C3[创建运单]:::command
-    C3 --> E3[包裹已发出]:::event
-    E3 -.-> R1[订单看板]:::readmodel
-  end
-  subgraph 售后域
-    E3 --> E4[退款已完成]:::event
-    E4 -.-> X1[支付网关]:::external
-  end
-  subgraph 图例
-    direction LR
-    L1[领域事件]:::event
-    L2[命令]:::command
-    L3[策略]:::policy
-    L4[聚合]:::aggregate
-    L5[读模型]:::readmodel
-    L6[热点]:::hotspot
-    L7[外部系统]:::external
-    L8[角色]:::actor
-    L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5 ~~~ L6 ~~~ L7 ~~~ L8
-  end
-  E4 ~~~ L1
-  classDef event fill:#e8a33d,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef command fill:#a6caf0,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef policy fill:#c1d2ee,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef aggregate fill:#f5d7a1,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef readmodel fill:#b5dcb5,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef hotspot fill:#e8c6d8,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef external fill:#ece9d8,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  classDef actor fill:#ffffe1,stroke:#003c74,stroke-width:1.5px,color:#000,font-size:12px
-  style 下单域 fill:#ffffff,stroke:#003c74,stroke-width:1px
-  style 支付域 fill:#ffffff,stroke:#003c74,stroke-width:1px
-  style 履约域 fill:#ffffff,stroke:#003c74,stroke-width:1px
-  style 售后域 fill:#ffffff,stroke:#003c74,stroke-width:1px
-  style 图例 fill:#f4f3ee,stroke:#003c74,stroke-width:1px`;
-
 export const TEMPLATES: Template[] = [
   {
     type: 'eventmodeling', name: '事件建模', en: 'Event Modeling', desc: 'mermaid 官方 tf/rf 时间帧语法', icon: '🧩', color: 'var(--blue)',
     source: EVENT_MODELING_SOURCE,
-  },
-  {
-    type: 'eventstorming', name: '事件风暴', en: 'Event Storming', desc: 'DDD sticky 板：事件/命令/策略/聚合/热点', icon: '🌪', color: 'var(--orange)',
-    source: EVENT_STORMING_SOURCE,
   },
   {
     type: 'flowchart', name: '流程图', en: 'Flowchart', desc: '节点 + 分支 + 子图', icon: '⧉', color: 'var(--main)',

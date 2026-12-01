@@ -101,19 +101,6 @@ export class Canvas {
     this.applyTransform();
   }
 
-  // 大型 sticky 板全图 fit 后标签不可读：改为不低于 minScale 的顶部锚定视图
-  fitBoard(minScale = 0.75) {
-    if (!this.svg) return;
-    this.fit();
-    if (this.scale >= minScale) return;
-    const vb = this.svg.viewBox?.baseVal;
-    const bb = this.svg.getBBox();
-    this.scale = minScale;
-    this.tx = (this.pane.clientWidth - bb.width * this.scale) / 2 - (bb.x - (vb?.x ?? bb.x)) * this.scale;
-    this.ty = 76 - (bb.y - (vb?.y ?? bb.y)) * this.scale;
-    this.applyTransform();
-  }
-
   zoomBy(factor: number, cx?: number, cy?: number) {
     const rect = this.pane.getBoundingClientRect();
     const px = cx ?? rect.width / 2;

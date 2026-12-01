@@ -121,7 +121,7 @@ const fixtures = await page.evaluate(() => {
     {
       title: '🧠 图形笔记能力导图',
       source: `mindmap
-  root((图记<br/>GraphNote))
+  root((图<br/>GraphNote))
     渲染引擎
       Mermaid 12 全语法
       33 种图表类型
@@ -169,7 +169,6 @@ const fixtures = await page.evaluate(() => {
   engine:R --> L:mcp
   ai:L --> R:mcp`,
     },
-    { title: '🌪️ 订单履约事件风暴', source: src('eventstorming') },
     { title: '🛒 购物车事件建模', source: src('eventmodeling') },
     {
       title: '🚀 产品发布流程',
@@ -199,7 +198,7 @@ await page.evaluate((fx) => { for (const f of fx) window.__graphNote.store.creat
 await waitSvg(page);
 ok('页面加载并渲染 SVG', await page.locator('#canvasStage svg').count() === 1);
 const seedCount = await page.locator('.note-card').count();
-ok('夹具笔记 7 条', seedCount === 7, `实际 ${seedCount}`);
+ok('夹具笔记 6 条', seedCount === 6, `实际 ${seedCount}`);
 ok('顶栏标题同步', (await page.inputValue('#titleInput')).includes('产品发布流程'));
 ok('状态栏显示流程图类型', (await page.textContent('#stType')).includes('流程图'));
 await page.screenshot({ path: SHOTS + '01-desktop-seed.png' });
@@ -227,34 +226,6 @@ const sanBad = await page.evaluate(async (tpls) => {
 }, templates);
 ok('全部模板消毒后 SVG 良构', sanBad.length === 0, sanBad.join(' | '));
 
-/* ---------- 2.5 事件风暴 + 全局新粗野主义主题 ---------- */
-section('2.5 事件风暴与全局主题');
-await page.locator('.note-card', { hasText: '事件风暴' }).click();
-await waitSvg(page);
-ok('事件风暴类型徽章', (await page.textContent('#stType')).includes('事件风暴'));
-const esTheme = await page.evaluate(() => {
-  const svg = document.querySelector('#canvasStage svg');
-  const style = Array.from(svg?.querySelectorAll('style') ?? []).map((s) => s.textContent ?? '').join('\n');
-  const node = svg?.querySelector('g.node[id*="-E1-"] rect');
-  const cs = node ? getComputedStyle(node) : null;
-  return { hasXpCss: style.includes('/*gn-xp*/'), strokeColor: cs?.stroke ?? '', fill: cs?.fill ?? '', stroke: cs?.strokeWidth ?? '' };
-});
-ok('全局主题 CSS 注入 SVG', esTheme.hasXpCss);
-ok('sticky 节点 Luna 蓝描边', esTheme.strokeColor === 'rgb(0, 60, 116)', esTheme.strokeColor);
-ok('事件节点琥珀填充', esTheme.fill === 'rgb(232, 163, 61)', esTheme.fill);
-ok('Luna 细描边', parseFloat(esTheme.stroke) >= 1, esTheme.stroke);
-const esExport = await page.evaluate(() => window.__graphNote.canvas.exportSVG());
-ok('导出 SVG 保留主题样式', !!esExport && esExport.includes('/*gn-xp*/') && esExport.includes('stroke-width'));
-const esBefore = parseTranslate(await nodeTransform(page, 'E1'));
-const esC = await nodeCenter(page, 'E1');
-ok('找到事件节点 E1', !!esC && !!esBefore);
-await drag(page, esC, 70, 50);
-const esAfter = parseTranslate(await nodeTransform(page, 'E1'));
-ok('事件节点可拖拽调整', !!esAfter && (Math.abs(esAfter.x - esBefore.x) > 20 || Math.abs(esAfter.y - esBefore.y) > 20), JSON.stringify({ esBefore, esAfter }));
-await page.screenshot({ path: SHOTS + '09-eventstorming.png' });
-await page.click('#resetBtn');
-await sleep(150);
-
 /* ---------- 2.6 原生 eventmodeling 与新图型主题 ---------- */
 section('2.6 原生 eventmodeling 与新图型主题');
 const emTpl = templates.find((t) => t.type === 'eventmodeling');
@@ -265,17 +236,20 @@ await waitSvg(page);
 ok('eventmodeling 类型徽章', (await page.textContent('#stType')).includes('事件建模'));
 const emInfo = await page.evaluate(() => {
   const svg = document.querySelector('#canvasStage svg');
+  const style = Array.from(svg?.querySelectorAll('style') ?? []).map((s) => s.textContent ?? '').join('\n');
   return {
     boxes: svg.querySelectorAll('g.em-box').length,
     drag: svg.querySelectorAll('g.em-box.gn-draggable').length,
     rel: svg.querySelectorAll('path.em-relation').length,
-    neo: (svg.querySelector('style')?.textContent ?? '').includes('em-box'),
+    neo: style.includes('em-box'),
+    xp: style.includes('/*gn-xp*/'),
   };
 });
 ok('eventmodeling 8 个时间框', emInfo.boxes === 8, JSON.stringify(emInfo));
 ok('em-box 全部可拖拽', emInfo.drag === 8, String(emInfo.drag));
 ok('em-relation 关系连线存在', emInfo.rel >= 2, String(emInfo.rel));
 ok('eventmodeling 主题注入', emInfo.neo);
+ok('全局 XP 主题 CSS 注入 SVG', emInfo.xp);
 const emBox = await page.locator('#canvasStage svg g.em-box').first().boundingBox();
 const emBefore = await page.evaluate(() => ({
   t: document.querySelector('#canvasStage svg g.em-box').getAttribute('transform'),
@@ -325,7 +299,7 @@ section('3. 搜索 / 新建 / 编辑');
 await page.fill('#searchInput', '时序');
 ok('搜索过滤生效', await page.locator('.note-card').count() === 1);
 await page.fill('#searchInput', '');
-ok('清空搜索恢复', await page.locator('.note-card').count() === 7);
+ok('清空搜索恢复', await page.locator('.note-card').count() === 6);
 
 await page.click('#newBtn');
 await page.waitForSelector('.template-grid');
@@ -334,7 +308,7 @@ await sleep(300);
 await page.screenshot({ path: SHOTS + '02-template-dialog.png' });
 await page.locator('.template-card', { hasText: '流程图' }).first().click();
 await waitSvg(page);
-ok('新建笔记成功', await page.locator('.note-card').count() === 8);
+ok('新建笔记成功', await page.locator('.note-card').count() === 7);
 ok('新笔记成为活动项', (await page.inputValue('#titleInput')).includes('流程图'));
 
 await page.fill('#codeArea', 'flowchart TD\n  X[甲] --> Y[乙]\n  Y --> Z[丙]');
@@ -509,7 +483,13 @@ const actorInfo = await page.evaluate(() => {
   const top = rects.map((r) => ({ r, y: parseFloat(r.getAttribute('y')) })).sort((a, b) => a.y - b.y)[0];
   if (!top) return null;
   const b = top.r.getBoundingClientRect();
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2, before: top.r.getAttribute('x') };
+  const cx = parseFloat(top.r.getAttribute('x')) + parseFloat(top.r.getAttribute('width')) / 2;
+  const texts = Array.from(document.querySelectorAll('#canvasStage text.actor'));
+  const tx = texts.find((t) => Math.abs(parseFloat(t.getAttribute('x')) - cx) < 1.5);
+  return {
+    x: b.x + b.width / 2, y: b.y + b.height / 2, before: top.r.getAttribute('x'),
+    textX: tx?.getAttribute('x') ?? null, tspanX: tx?.querySelector('tspan')?.getAttribute('x') ?? null,
+  };
 });
 ok('找到时序图参与者', !!actorInfo);
 if (actorInfo) {
@@ -517,11 +497,49 @@ if (actorInfo) {
   const actorAfter = await page.evaluate(() => {
     const rects = Array.from(document.querySelectorAll('#canvasStage rect.actor'));
     const top = rects.map((r) => ({ r, y: parseFloat(r.getAttribute('y')) })).sort((a, b) => a.y - b.y)[0];
-    return top?.r.getAttribute('x');
+    const cx = parseFloat(top.r.getAttribute('x')) + parseFloat(top.r.getAttribute('width')) / 2;
+    const texts = Array.from(document.querySelectorAll('#canvasStage text.actor'));
+    const tx = texts.find((t) => Math.abs(parseFloat(t.getAttribute('x')) - cx) < 1.5);
+    return { rectX: top.r.getAttribute('x'), textX: tx?.getAttribute('x') ?? null, tspanX: tx?.querySelector('tspan')?.getAttribute('x') ?? null };
   });
-  ok('参与者横向拖拽生效', actorAfter !== actorInfo.before, JSON.stringify({ before: actorInfo.before, after: actorAfter }));
+  ok('参与者横向拖拽生效', actorAfter.rectX !== actorInfo.before, JSON.stringify({ before: actorInfo.before, after: actorAfter.rectX }));
+  ok('参与者标签随形状移动（文字不滞留）', actorAfter.textX !== actorInfo.textX, JSON.stringify({ before: actorInfo.textX, after: actorAfter.textX }));
+  ok('参与者标签 tspan 同步平移', actorAfter.tspanX !== actorInfo.tspanX && Math.abs(parseFloat(actorAfter.tspanX) - parseFloat(actorAfter.textX)) < 1.5, JSON.stringify({ textX: actorAfter.textX, tspanX: actorAfter.tspanX }));
+  await page.screenshot({ path: SHOTS + '10-sequence-actor-drag.png' });
   await page.click('#resetBtn');
 }
+
+/* ---------- 6.5 sankey 外部标签随节点拖拽 + 脑图 XP 主题 ---------- */
+section('6.5 sankey 标签跟随与脑图主题');
+const skCreated = await tool(page, 'create_note', { title: 'E2E 桑基', source: templates.find((t) => t.type === 'sankey').source });
+ok('sankey 笔记创建', !skCreated.isError && !!skCreated.data?.note?.id, skCreated.text);
+await waitSvg(page);
+const skBefore = await page.evaluate(() => {
+  const svg = document.querySelector('#canvasStage svg');
+  const node = svg.querySelector('g.node.gn-draggable');
+  const b = node.getBoundingClientRect();
+  const labels = Array.from(svg.querySelectorAll('g.node-labels text')).map((t) => t.getAttribute('transform'));
+  return { cx: b.x + b.width / 2, cy: b.y + b.height / 2, labels };
+});
+await drag(page, { x: skBefore.cx, y: skBefore.cy }, 70, 50);
+const skAfter = await page.evaluate(() => Array.from(document.querySelectorAll('#canvasStage svg g.node-labels text')).map((t) => t.getAttribute('transform')));
+const skMoved = skAfter.filter((tf, i) => tf !== skBefore.labels[i] && /translate/.test(tf ?? '')).length;
+ok('sankey 节点标签随拖拽平移', skMoved >= 1, JSON.stringify({ before: skBefore.labels, after: skAfter }));
+await page.click('#resetBtn');
+const mmCreated = await tool(page, 'create_note', { title: 'E2E 脑图', source: templates.find((t) => t.type === 'mindmap').source });
+ok('mindmap 笔记创建', !mmCreated.isError && !!mmCreated.data?.note?.id, mmCreated.text);
+await waitSvg(page);
+const mmTheme = await page.evaluate(() => {
+  const svg = document.querySelector('#canvasStage svg');
+  const shape = svg.querySelector('g.mindmap-node.section-0 path.node-bkg, g.mindmap-node.section-0 circle');
+  const cs = shape ? getComputedStyle(shape) : null;
+  const style = Array.from(svg.querySelectorAll('style')).map((s) => s.textContent ?? '').join('\n');
+  return { fill: cs?.fill ?? '', stroke: cs?.stroke ?? '', xp: style.includes('/*gn-xp*/') };
+});
+ok('脑图节点 Luna 粉彩填充', mmTheme.fill === 'rgb(166, 202, 240)', mmTheme.fill);
+ok('脑图节点 Luna 蓝描边', mmTheme.stroke === 'rgb(0, 60, 116)', mmTheme.stroke);
+ok('脑图注入 XP 主题', mmTheme.xp);
+await page.screenshot({ path: SHOTS + '11-mindmap-xp.png' });
 
 /* ---------- 7. MCP headless 工具 ---------- */
 section('7. MCP headless 工具调用');

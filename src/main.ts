@@ -34,7 +34,7 @@ app.innerHTML = `
     <div class="title-bar">
       <div class="logo">
         <span class="logo-mark">${I.logo}</span>
-        <span class="logo-text">图记</span>
+        <span class="logo-text">图</span>
         <span class="logo-sub">GraphNote — Mermaid 图形笔记</span>
       </div>
       <div class="title-bar-controls">
@@ -231,7 +231,6 @@ async function renderActive(keepView: boolean) {
     errorBox.classList.remove('show');
     errorLine = 0;
     canvas.show(res.svg, note.layout, keepView);
-    if (!keepView && detectType(note.source) === 'eventstorming') canvas.fitBoard();
     lastRenderMs = res.ms;
   } else {
     errorText.textContent = res.error ?? '未知错误';
