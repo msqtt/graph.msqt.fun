@@ -482,7 +482,7 @@ section('9. WebSocket 桥接全链路');
 const bridge = spawn(process.execPath, ['bridge/mcp-bridge.mjs', '--port', '8791'], { cwd: new URL('..', import.meta.url).pathname });
 let bridgeErr = '';
 bridge.stderr.on('data', (d) => { bridgeErr += d.toString(); });
-await sleep(700);
+for (let i = 0; i < 50 && !bridgeErr.includes('8791'); i++) await sleep(100);
 ok('桥接器启动监听', bridgeErr.includes('8791'), bridgeErr);
 
 await page.evaluate(() => window.__graphNote.ws.connect('ws://127.0.0.1:8791'));
