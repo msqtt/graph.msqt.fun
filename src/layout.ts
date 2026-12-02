@@ -123,8 +123,18 @@ export class LayoutEngine {
       try { bb = el.getBBox(); } catch { return null; }
       if (bb.width === 0 && bb.height === 0) return null;
       const t = translateOf(el);
-      const cx = t.x + bb.x + bb.width / 2;
-      const cy = t.y + bb.y + bb.height / 2;
+      // 中心统一换算到 SVG 根用户空间：C4 等图型节点位于带平移的祖先 g 内，
+      // 仅读自身 transform 会漏掉祖先偏移，导致连线端点匹配失败
+      let cx = t.x + bb.x + bb.width / 2;
+      let cy = t.y + bb.y + bb.height / 2;
+      try {
+        const sm = this.svg.getScreenCTM();
+        const em = el.getScreenCTM();
+        if (sm && em) {
+          const c = new DOMPoint(bb.x + bb.width / 2, bb.y + bb.height / 2).matrixTransform(sm.inverse().multiply(em));
+          cx = c.x; cy = c.y;
+        }
+      } catch { /* 保留自身 transform 估算 */ }
       const key = kind === 'cluster'
         ? `cluster:${(el.id || `${cx}:${cy}`).replace(/^gn-render-\d+-/, '')}`
         : (keyOverride ?? keyOf(el.id));
@@ -189,7 +199,7 @@ export class LayoutEngine {
       if (p.closest('.gn-draggable')) return false;
       const cls = p.getAttribute('class') ?? '';
       return !!(p.getAttribute('marker-end') || p.getAttribute('marker-start') ||
-        /edge|link|relation|transition/.test(cls));
+        /edge|link|relation|transition/.test(cls) || p.closest('g.link'));
     });
 
     const labels = Array.from(this.svg.querySelectorAll<SVGGElement>('g.edgeLabel'));
@@ -220,7 +230,20 @@ export class LayoutEngine {
         mid = path.getPointAtLength(len / 2);
       } catch { continue; }
       const src = match(p0);
-      const dst = match(p1);
+      let dst = match(p1);
+      // block-beta 的连线是 ~4px 短桩，终点到 src/dst 边界等距，严格小于会平局判给 src
+      // 而误判自环；等距（±1px）时优先非 src 节点，真实自环端点贴在 src 边界不受影响
+      if (src && dst === src) {
+        const dSelf = distToRect(src.rect, p1);
+        let alt: Item | null = null;
+        let altD = Math.min(dSelf + 1, 30);
+        for (const n of nodes) {
+          if (n === src) continue;
+          const d = distToRect(n.rect, p1);
+          if (d < altD) { altD = d; alt = n; }
+        }
+        if (alt) dst = alt;
+      }
       if (!src && !dst) continue;
 
       let label: (typeof labelInfo)[number] | null = null;

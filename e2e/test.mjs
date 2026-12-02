@@ -539,7 +539,57 @@ const mmTheme = await page.evaluate(() => {
 ok('脑图节点 Luna 粉彩填充', mmTheme.fill === 'rgb(166, 202, 240)', mmTheme.fill);
 ok('脑图节点 Luna 蓝描边', mmTheme.stroke === 'rgb(0, 60, 116)', mmTheme.stroke);
 ok('脑图注入 XP 主题', mmTheme.xp);
+const mmText = await page.evaluate(() => {
+  const svg = document.querySelector('#canvasStage svg');
+  const t = svg.querySelector('g.mindmap-node text');
+  const span = svg.querySelector('g.mindmap-node foreignObject span, g.mindmap-node span');
+  const line = svg.querySelector('g.mindmap-node line');
+  return {
+    fill: t ? getComputedStyle(t).fill : null,
+    color: span ? getComputedStyle(span).color : null,
+    line: line ? getComputedStyle(line).stroke : null,
+  };
+});
+ok('脑图标签黑字（覆盖内嵌白字）', [mmText.fill, mmText.color].some((v) => v === 'rgb(0, 0, 0)') && [mmText.fill, mmText.color].every((v) => v === null || v === 'rgb(0, 0, 0)'), JSON.stringify(mmText));
+ok('脑图下划线 Luna 细线（覆盖彩色阴影）', mmText.line === null || mmText.line === 'rgb(127, 157, 185)', JSON.stringify(mmText));
 await page.screenshot({ path: SHOTS + '11-mindmap-xp.png' });
+
+/* ---------- 6.6 c4 / sankey / block 连线端点跟随拖拽 ---------- */
+section('6.6 c4/sankey/block 连线跟随');
+for (const type of ['c4', 'sankey', 'block']) {
+  const created = await tool(page, 'create_note', { title: 'E2E 连线 ' + type, source: templates.find((t) => t.type === type).source });
+  ok(type + ' 笔记创建', !created.isError && !!created.data?.note?.id, created.text);
+  await waitSvg(page);
+  const before = await page.evaluate(() => {
+    const eng = window.__graphNote.canvas.engine;
+    const matched = eng.edges.filter((e) => e.src && e.dst);
+    const target = matched[0]?.src ?? null;
+    if (!target) return { edges: eng.edges.length, matched: matched.length, cx: 0, cy: 0 };
+    const b = target.el.getBoundingClientRect();
+    return { edges: eng.edges.length, matched: matched.length, cx: b.x + b.width / 2, cy: b.y + b.height / 2 };
+  });
+  ok(type + ' 连线全部匹配节点', before.edges > 0 && before.matched === before.edges, JSON.stringify(before));
+  await drag(page, { x: before.cx, y: before.cy }, 80, 60);
+  const after = await page.evaluate(() => {
+    const eng = window.__graphNote.canvas.engine;
+    const dist = (r, pt) => {
+      const dx = Math.max(Math.abs(pt.x - r.cx) - r.hw, 0);
+      const dy = Math.max(Math.abs(pt.y - r.cy) - r.hh, 0);
+      return Math.hypot(dx, dy);
+    };
+    let maxEnd = 0;
+    for (const e of eng.edges) {
+      if (!e.src || !e.dst) continue;
+      const L = e.path.getTotalLength();
+      const rs = { cx: e.src.rect.cx + e.src.offX, cy: e.src.rect.cy + e.src.offY, hw: e.src.rect.hw, hh: e.src.rect.hh };
+      const rd = { cx: e.dst.rect.cx + e.dst.offX, cy: e.dst.rect.cy + e.dst.offY, hw: e.dst.rect.hw, hh: e.dst.rect.hh };
+      maxEnd = Math.max(maxEnd, dist(rs, e.path.getPointAtLength(0)), dist(rd, e.path.getPointAtLength(L)));
+    }
+    return { maxEnd };
+  });
+  ok(type + ' 拖拽后连线端点仍贴合节点', after.maxEnd <= 20, JSON.stringify(after));
+  await page.click('#resetBtn');
+}
 
 /* ---------- 7. MCP headless 工具 ---------- */
 section('7. MCP headless 工具调用');

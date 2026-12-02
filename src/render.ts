@@ -100,6 +100,10 @@ g.mindmap-node.section-5 path, g.mindmap-node.section-5 circle, g.mindmap-node.s
 g.mindmap-node.section-6 path, g.mindmap-node.section-6 circle, g.mindmap-node.section-6 rect { fill: #ece9d8; }
 g.mindmap-node.section-7 path, g.mindmap-node.section-7 circle, g.mindmap-node.section-7 rect { fill: #f0c9a0; }
 g.mindmap-node path.node-bkg, g.mindmap-node circle, g.mindmap-node polygon { stroke: #003c74; stroke-width: 1.5px; }
+/* mermaid 脑图内嵌 id 级样式强制白字 + 彩色下划线阴影，需 !important 覆盖为黑字 / Luna 细线 */
+g.mindmap-node text { fill: #000000 !important; }
+g.mindmap-node span, g.mindmap-node .nodeLabel, g.mindmap-node foreignObject div { color: #000000 !important; }
+g.mindmap-node line { stroke: #7f9db9 !important; stroke-width: 1.5px !important; }
 g.edgePaths path.edge { stroke: #7f9db9; stroke-width: 1.5px; }
 /* journey：演员圆 / 脸 / 任务默认草绿 cornsilk，统一 Luna */
 circle.actor-0 { fill: #a6caf0; stroke: #003c74; stroke-width: 1.5px; }

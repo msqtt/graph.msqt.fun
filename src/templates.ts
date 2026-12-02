@@ -208,7 +208,8 @@ Savings,Emergency,1000`,
     source: `block-beta
   columns 3
   a["输入"] b["处理"] c["输出"]
-  a --> b --> c
+  a --> b
+  b --> c
   d["存储"]:3
   b --> d`,
   },
