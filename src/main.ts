@@ -35,7 +35,7 @@ app.innerHTML = `
       <div class="logo">
         <span class="logo-mark">${I.logo}</span>
         <span class="logo-text">图</span>
-        <span class="logo-sub">GraphNote — Mermaid 图形笔记</span>
+        <span class="logo-sub">GraphNote</span>
       </div>
       <div class="title-bar-controls">
         <button class="bar-toggle desktop-only" id="topbarToggle" aria-label="Minimize" title="收起顶栏"></button>
@@ -110,6 +110,17 @@ app.innerHTML = `
           <div class="toolbar-group">
             <button class="tbtn" id="undoBtn" title="撤销布局调整 (Ctrl+Z)">${I.undo} 撤销</button>
             <button class="tbtn" id="resetBtn" title="清空手动布局">${I.reset} 重置布局</button>
+          </div>
+          <div class="menu-wrap desktop-only">
+            <div class="toolbar-group">
+              <button class="tbtn" id="layoutBtn" title="代码区位置">${I.grid} 布局</button>
+            </div>
+            <div class="menu-pop" id="layoutMenu" hidden>
+              <button data-layout="left">代码在左</button>
+              <button data-layout="right">代码在右</button>
+              <button data-layout="top">代码在上</button>
+              <button data-layout="bottom">代码在下</button>
+            </div>
           </div>
         </div>
         <div class="canvas-empty" id="canvasEmpty">
@@ -381,17 +392,18 @@ codeArea.addEventListener('input', () => {
   scheduleRender();
 });
 codeArea.addEventListener('keydown', (e) => {
-  if (acOpen) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); acSel = (acSel + 1) % acItems.length; acMarkSel(); return; }
-    if (e.key === 'ArrowUp') { e.preventDefault(); acSel = (acSel - 1 + acItems.length) % acItems.length; acMarkSel(); return; }
-    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); acAccept(acSel); return; }
-    if (e.key === 'Escape') { e.preventDefault(); acHide(); return; }
-  }
-  if (e.key === 'Tab') {
+  if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     const s = codeArea.selectionStart;
     codeArea.setRangeText('  ', s, codeArea.selectionEnd, 'end');
     codeArea.dispatchEvent(new Event('input'));
+    return;
+  }
+  if (acOpen) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); acSel = (acSel + 1) % acItems.length; acMarkSel(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); acSel = (acSel - 1 + acItems.length) % acItems.length; acMarkSel(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); acAccept(acSel); return; }
+    if (e.key === 'Escape') { e.preventDefault(); acHide(); return; }
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault();
@@ -727,24 +739,75 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-/* ================= 分隔条 ================= */
+/* ================= 代码区布局（四向）+ 分隔条 ================= */
+type LayoutMode = 'left' | 'right' | 'top' | 'bottom';
+const LAYOUT_STORAGE_KEY = 'graphnote.layout';
+const LAYOUT_MODES: LayoutMode[] = ['left', 'right', 'top', 'bottom'];
+const layoutState: { mode: LayoutMode; w: number; h: number } = { mode: 'left', w: 400, h: 260 };
+try {
+  const saved = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? '{}');
+  if (LAYOUT_MODES.includes(saved.mode)) layoutState.mode = saved.mode;
+  if (Number.isFinite(saved.w)) layoutState.w = saved.w;
+  if (Number.isFinite(saved.h)) layoutState.h = saved.h;
+} catch { /* ignore */ }
+
+const layoutMenu = $('layoutMenu');
+function saveLayout() {
+  localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layoutState));
+}
+function applyLayout(refit: boolean) {
+  workspace.dataset.layout = layoutState.mode;
+  workspace.style.setProperty('--editor-w', `${layoutState.w}px`);
+  workspace.style.setProperty('--editor-h', `${layoutState.h}px`);
+  for (const b of Array.from(layoutMenu.children)) {
+    b.setAttribute('aria-checked', (b as HTMLElement).dataset.layout === layoutState.mode ? 'true' : 'false');
+  }
+  saveLayout();
+  if (refit) setTimeout(() => canvas.fit(), 260);
+}
+
+$('layoutBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  layoutMenu.hidden = !layoutMenu.hidden;
+});
+document.addEventListener('click', () => { layoutMenu.hidden = true; });
+layoutMenu.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest('button');
+  if (!btn) return;
+  const mode = btn.dataset.layout as LayoutMode;
+  if (!LAYOUT_MODES.includes(mode)) return;
+  layoutMenu.hidden = true;
+  layoutState.mode = mode;
+  applyLayout(true);
+});
+
 const splitter = $('splitter');
 splitter.addEventListener('pointerdown', (e) => {
   splitter.setPointerCapture(e.pointerId);
   splitter.classList.add('dragging');
   const move = (ev: PointerEvent) => {
     const rect = workspace.getBoundingClientRect();
-    const w = Math.min(680, Math.max(240, ev.clientX - rect.left));
-    workspace.style.setProperty('--editor-w', `${w}px`);
+    if (layoutState.mode === 'left' || layoutState.mode === 'right') {
+      const raw = layoutState.mode === 'left' ? ev.clientX - rect.left : rect.right - ev.clientX;
+      layoutState.w = Math.min(Math.min(680, rect.width - 240), Math.max(240, raw));
+      workspace.style.setProperty('--editor-w', `${layoutState.w}px`);
+    } else {
+      const raw = layoutState.mode === 'top' ? ev.clientY - rect.top : rect.bottom - ev.clientY;
+      layoutState.h = Math.min(Math.min(520, rect.height - 160), Math.max(160, raw));
+      workspace.style.setProperty('--editor-h', `${layoutState.h}px`);
+    }
   };
   const up = () => {
     splitter.classList.remove('dragging');
+    saveLayout();
     splitter.removeEventListener('pointermove', move);
     splitter.removeEventListener('pointerup', up);
   };
   splitter.addEventListener('pointermove', move);
   splitter.addEventListener('pointerup', up);
 });
+
+applyLayout(false);
 
 /* ================= 栏折叠（顶栏 / 侧栏 / 代码区 / 状态栏） ================= */
 type BarKey = 'topbar' | 'sidebar' | 'editor' | 'statusbar';
